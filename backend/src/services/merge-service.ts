@@ -109,6 +109,7 @@ export const mergeService = {
     const target = await branchService.get(targetBranchId, userId)
     if (!target) return null
     if (source.id === target.id) return null
+    if (source.documentId !== target.documentId) return null
 
     const document = await prisma.document.findFirst({ where: { id: target.documentId, userId } })
     if (!document) return null

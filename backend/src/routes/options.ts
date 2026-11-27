@@ -64,8 +64,8 @@ export async function optionsRoutes(app: FastifyInstance) {
       },
     },
   }, async (request, reply) => {
-    const user = await getSessionUser(request)
-    if (!user) return reply.status(401).send({ error: { code: 'UNAUTHORIZED', message: 'No autenticado' } })
+    const user = await requirePermission(request, reply, 'moderate')
+    if (!user) return
 
     const { type, value, label, fandoms } = request.body as { type: string; value: string; label: string; fandoms?: string[] }
     if (!VALID_TYPES.includes(type as OptionType)) {

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { requirePermission } from '../lib/session.js'
-import { roleService, ALL_PERMISSIONS } from '../services/role-service.js'
+import { roleService, ALL_PERMISSIONS, SystemRoleError } from '../services/role-service.js'
 
 export async function adminRolesRoutes(app: FastifyInstance) {
   app.get('/admin/roles', {
@@ -35,6 +35,9 @@ export async function adminRolesRoutes(app: FastifyInstance) {
     if (!user) return
 
     const { name, label, permissions } = request.body as { name: string; label: string; permissions?: string[] }
+    if (permissions?.includes('admin') && user.role !== 'superadmin') {
+      return reply.status(403).send({ error: { code: 'FORBIDDEN', message: 'Solo un superadministrador puede conceder el permiso admin' } })
+    }
     const role = await roleService.create({ name, label, permissions: permissions ?? [] })
     if (!role) {
       return reply.status(409).send({ error: { code: 'CONFLICT', message: 'El nombre de rol ya existe' } })
@@ -66,9 +69,19 @@ export async function adminRolesRoutes(app: FastifyInstance) {
 
     const { id } = request.params as { id: string }
     const body = request.body as { label?: string; permissions?: string[] }
-    const role = await roleService.update(id, body)
-    if (!role) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Rol no encontrado' } })
-    return role
+    if (body.permissions?.includes('admin') && user.role !== 'superadmin') {
+      return reply.status(403).send({ error: { code: 'FORBIDDEN', message: 'Solo un superadministrador puede conceder el permiso admin' } })
+    }
+    try {
+      const role = await roleService.update(id, body)
+      if (!role) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Rol no encontrado' } })
+      return role
+    } catch (error) {
+      if (error instanceof SystemRoleError) {
+        return reply.status(400).send({ error: { code: 'SYSTEM_ROLE_IMMUTABLE', message: error.message } })
+      }
+      throw error
+    }
   })
 
   app.delete('/admin/roles/:id', {

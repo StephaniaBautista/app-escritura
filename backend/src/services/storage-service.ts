@@ -20,12 +20,33 @@ export class StorageUnavailableError extends Error {
   }
 }
 
+export function sniffImageMime(buffer: Buffer): string | null {
+  if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return 'image/png'
+  }
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'image/jpeg'
+  }
+  if (buffer.length >= 6) {
+    const header = buffer.subarray(0, 6).toString('latin1')
+    if (header === 'GIF87a' || header === 'GIF89a') return 'image/gif'
+  }
+  if (buffer.length >= 12 && buffer.subarray(0, 4).toString('latin1') === 'RIFF' && buffer.subarray(8, 12).toString('latin1') === 'WEBP') {
+    return 'image/webp'
+  }
+  return null
+}
+
 export function validateImage(buffer: Buffer, mime: string): string {
   if (!ALLOWED_IMAGE_MIMES.has(mime)) {
     throw new Error('Tipo de imagen no permitido (jpeg, png, webp, gif)')
   }
   if (buffer.length > MAX_IMAGE_BYTES) {
     throw new Error('La imagen supera el tamaño máximo de 3 MB')
+  }
+  const detected = sniffImageMime(buffer)
+  if (detected !== mime) {
+    throw new Error('El contenido de la imagen no coincide con su tipo declarado')
   }
   return MIME_EXT[mime]
 }
@@ -86,16 +107,54 @@ export const storageService = {
     return uploadPdf(`races/${raceId}`, buffer, mime)
   },
 
-  async deleteCharacterImage(url: string) {
-    const client = getSupabaseAdmin()
-    if (!client) return false
-
-    const ref = extractStorageRef(url)
-    if (!ref) return false
-
-    const { error } = await client.storage.from(ref.bucket).remove([ref.path])
-    return !error
+  async deleteCharacterImage(url: string, characterId: string) {
+    return deleteObject(url, {
+      bucket: SUPABASE_BUCKET,
+      prefixes: [`${characterId}-`, `height-map/${characterId}/`, `background/${characterId}/`],
+    })
   },
+
+  async deleteTimelineImage(url: string, eventId: string) {
+    return deleteObject(url, { bucket: SUPABASE_BUCKET, prefixes: [`timeline/${eventId}/`] })
+  },
+
+  async deleteRaceImage(url: string, raceId: string) {
+    return deleteObject(url, { bucket: SUPABASE_RACE_BUCKET, prefixes: [`races/${raceId}/`] })
+  },
+
+  async deleteCreatureImage(url: string, creatureId: string) {
+    return deleteObject(url, { bucket: SUPABASE_CREATURE_BUCKET, prefixes: [`creatures/${creatureId}/`] })
+  },
+
+  async deleteMapBackground(url: string, mapId: string) {
+    return deleteObject(url, { bucket: SUPABASE_BUCKET, prefixes: [`maps/${mapId}/`] })
+  },
+
+  async deleteLorePdf(url: string, loreId: string) {
+    return deleteObject(url, { bucket: SUPABASE_BUCKET, prefixes: [`lore/${loreId}/`] })
+  },
+
+  async deleteRacePdf(url: string, raceId: string) {
+    return deleteObject(url, { bucket: SUPABASE_BUCKET, prefixes: [`races/${raceId}/`] })
+  },
+}
+
+interface DeleteScope {
+  bucket: string
+  prefixes: string[]
+}
+
+async function deleteObject(url: string, scope: DeleteScope): Promise<boolean> {
+  const client = getSupabaseAdmin()
+  if (!client) return false
+
+  const ref = extractStorageRef(url)
+  if (!ref) return false
+  if (ref.bucket !== scope.bucket) return false
+  if (!scope.prefixes.some((prefix) => ref.path.startsWith(prefix))) return false
+
+  const { error } = await client.storage.from(ref.bucket).remove([ref.path])
+  return !error
 }
 
 async function uploadPdf(pathPrefix: string, buffer: Buffer, mime: string) {
@@ -155,9 +214,22 @@ function isBucketExists(error: unknown): boolean {
   return /already exists/i.test(errorMessage(error))
 }
 
+export function isAllowedStorageUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value)
+    const supabaseUrl = process.env.SUPABASE_URL
+    if (!supabaseUrl) return false
+    return parsed.host === new URL(supabaseUrl).host
+      && parsed.pathname.includes('/storage/v1/object/public/')
+  } catch {
+    return false
+  }
+}
+
 export function extractStorageRef(url: string): { bucket: string; path: string } | null {
   try {
     const parsed = new URL(url)
+    if (!isAllowedStorageUrl(url)) return null
     const marker = '/storage/v1/object/public/'
     const idx = parsed.pathname.indexOf(marker)
     if (idx === -1) return null

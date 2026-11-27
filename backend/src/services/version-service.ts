@@ -25,12 +25,6 @@ export const versionService = {
     if (!branch || branch.documentId !== documentId) return null
 
     const maxVersions = getMaxVersions(tier)
-    if (maxVersions !== null) {
-      const count = await prisma.documentVersion.count({ where: { branchId: branch.id } })
-      if (count >= maxVersions) {
-        return null
-      }
-    }
 
     const last = await prisma.documentVersion.findFirst({
       where: { branchId: branch.id },

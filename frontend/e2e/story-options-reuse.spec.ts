@@ -1,8 +1,7 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
+import { E2E_PASSWORD as PASSWORD, ADMIN_EMAIL as EMAIL_A } from './helpers/credentials'
 
 const API = 'http://127.0.0.1:3001/api'
-const PASSWORD = 'Test1234!'
-const EMAIL_A = 'test@archivum.app'
 const EMAIL_B = `global-options-${Date.now()}@archivum.app`
 
 let ctx: { requestA: APIRequestContext; requestB: APIRequestContext; projectA: string; createdOptionIds: string[] }

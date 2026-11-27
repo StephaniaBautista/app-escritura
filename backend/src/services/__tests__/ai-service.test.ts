@@ -226,9 +226,7 @@ describe('AI conversation and suggestion orchestration', () => {
     await expect(aiService.send('p1', 'u1', 'conv1', input)).rejects.toMatchObject({ code: 'AI_CONVERSATION_FULL' })
     expect(complete).not.toHaveBeenCalled()
   })
-  it('refuses foreign character or subplot before provider', async () => {
-    db.character.findFirst.mockResolvedValue(null)
-    await expect(aiService.suggest('p1', 'u1', 'character', { characterId: 'foreign' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  it('refuses a foreign subplot before provider', async () => {
     db.subplot.findFirst.mockResolvedValue(null)
     await expect(aiService.suggest('p1', 'u1', 'subplot', { subplotId: 'foreign' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     expect(complete).not.toHaveBeenCalled()
@@ -240,59 +238,5 @@ describe('AI conversation and suggestion orchestration', () => {
     expect(complete.mock.calls[0][0].messages[0].content).toContain('both documentId and quote are REQUIRED')
     complete.mockResolvedValue({ provider: 'balanced', model: 'test', content: JSON.stringify({ suggestions: [{ ...item, documentId: 'd1', quote: 'Ada tiene treinta años.' }] }) })
     expect((await aiService.suggest('p1', 'u1', 'editor', { documentId: 'd1' })).suggestions[0].quote).toBe('Ada tiene treinta años.')
-  })
-  it('extracts character facts only from written documents and excludes sheet metadata from provider input', async () => {
-    db.character.findFirst.mockResolvedValue({ id: 'c1', name: 'Ada' })
-    build.mockResolvedValue({ text: 'SHEET_SECRET_FROM_EXISTING_CHARACTER', directed: false, sources: [
-      ...sources, { id: 'character:c1', type: 'character', title: 'Ada', excerpt: 'SHEET_SECRET_FROM_EXISTING_CHARACTER' },
-      { id: 'project:p1', type: 'project', title: 'Metadata', excerpt: 'PROJECT_METADATA_SECRET' },
-    ] })
-    complete.mockResolvedValue({ provider: 'balanced', model: 'test', content: '{"suggestions":[]}' })
-    const result = await aiService.suggest('p1', 'u1', 'character', { characterId: 'c1' })
-    const messages = JSON.stringify(complete.mock.calls[0][0].messages)
-    expect(messages).toContain('Extract facts explicitly written about Ada')
-    expect(messages).toContain('document:d1')
-    expect(messages).not.toContain('SHEET_SECRET_FROM_EXISTING_CHARACTER')
-    expect(messages).not.toContain('PROJECT_METADATA_SECRET')
-    expect(result.sources).toEqual(sources)
-  })
-  it('returns an empty character completion without contacting a provider when no document evidence exists', async () => {
-    db.character.findFirst.mockResolvedValue({ id: 'c1', name: 'Ada' })
-    db.document.aggregate.mockResolvedValue({ _sum: { wordCount: 0 } })
-    await expect(aiService.suggest('p1', 'u1', 'character', { characterId: 'c1' }))
-      .rejects.toMatchObject({ code: 'AI_WIZARD_EMPTY', statusCode: 422 })
-    expect(complete).not.toHaveBeenCalled()
-    expect(quota).not.toHaveBeenCalled()
-  })
-  it('rejects character suggestions when documents exist but RAG has no manuscript excerpts', async () => {
-    db.character.findFirst.mockResolvedValue({ id: 'c1', name: 'Ada' })
-    build.mockResolvedValue({ text: 'Existing sheet only', directed: false, sources: [
-      { id: 'character:c1', type: 'character', title: 'Ada', excerpt: 'Existing age' },
-    ] })
-    await expect(aiService.suggest('p1', 'u1', 'character', { characterId: 'c1' }))
-      .rejects.toMatchObject({ code: 'AI_WIZARD_EMPTY', statusCode: 422 })
-    expect(complete).not.toHaveBeenCalled()
-  })
-  it('rejects provider attempts to cite excluded character-sheet evidence', async () => {
-    db.character.findFirst.mockResolvedValue({ id: 'c1', name: 'Ada' })
-    build.mockResolvedValue({ text: 'Existing sheet and document', directed: false, sources: [
-      ...sources, { id: 'character:c1', type: 'character', title: 'Ada', excerpt: 'treinta años' },
-    ] })
-    complete.mockResolvedValue({ provider: 'balanced', model: 'test', content: JSON.stringify({ suggestions: [{
-      kind: 'character_completion', title: 'Edad', description: 'Sheet fact', sourceIds: ['character:c1'],
-      documentId: 'c1', quote: 'treinta años', field: 'age', value: 'treinta años',
-    }] }) })
-    await expect(aiService.suggest('p1', 'u1', 'character', { characterId: 'c1' })).rejects.toMatchObject({ code: 'AI_INVALID_RESPONSE' })
-  })
-  it('returns suggestions with evidence and never applies extracted character data', async () => {
-    db.character.findFirst.mockResolvedValue({ id: 'c1', name: 'Ada' })
-    complete.mockResolvedValue({ provider: 'balanced', model: 'test', content: JSON.stringify({ suggestions: [{
-      kind: 'character_completion', title: 'Edad', description: 'Dato explícito.', sourceIds: ['document:d1'],
-      documentId: 'd1', quote: 'Ada tiene treinta años.', field: 'age', value: 'treinta años',
-    }] }) })
-    const result = await aiService.suggest('p1', 'u1', 'character', { characterId: 'c1' })
-    expect(result.suggestions[0].characterId).toBe('c1')
-    expect(db.character.update).not.toHaveBeenCalled()
-    expect(db.document.update).not.toHaveBeenCalled()
   })
 })

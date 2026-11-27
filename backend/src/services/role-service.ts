@@ -7,6 +7,13 @@ export type Permission = (typeof ALL_PERMISSIONS)[number]
 const PERMISSIONS_CACHE_TTL_MS = 5 * 60 * 1000
 const permissionsCache = new MemoryCache<string[]>({ defaultTtlMs: PERMISSIONS_CACHE_TTL_MS })
 
+export class SystemRoleError extends Error {
+  constructor() {
+    super('Los roles de sistema no se pueden modificar')
+    this.name = 'SystemRoleError'
+  }
+}
+
 export interface RoleRow {
   id: string
   name: string
@@ -41,6 +48,7 @@ export const roleService = {
   async update(id: string, data: { label?: string; permissions?: string[] }): Promise<RoleRow | null> {
     const role = await prisma.role.findUnique({ where: { id } })
     if (!role) return null
+    if (role.isSystem) throw new SystemRoleError()
     const updated = await prisma.role.update({ where: { id }, data })
     this.invalidate()
     return updated

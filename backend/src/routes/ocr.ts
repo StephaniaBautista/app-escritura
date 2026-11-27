@@ -26,6 +26,7 @@ export async function ocrRoutes(app: FastifyInstance) {
         401: { type: 'object', properties: { error: { type: 'string' } } },
         413: { type: 'object', properties: { error: { type: 'string' } } },
         415: { type: 'object', properties: { error: { type: 'string' } } },
+        422: { type: 'object', properties: { error: { type: 'string' } } },
       },
     },
     handler: async (request, reply) => {
@@ -45,11 +46,15 @@ export async function ocrRoutes(app: FastifyInstance) {
         return reply.code(413).send({ error: 'FILE_TOO_LARGE' })
       }
 
-      const text = mime === 'application/pdf'
-        ? await extractTextFromPdf(buffer)
-        : await extractTextFromImage(buffer)
-
-      return { text }
+      try {
+        const text = mime === 'application/pdf'
+          ? await extractTextFromPdf(buffer)
+          : await extractTextFromImage(buffer)
+        return { text }
+      } catch (error) {
+        request.log.warn({ err: error }, 'OCR failed')
+        return reply.code(422).send({ error: 'OCR_FAILED' })
+      }
     },
   })
 }

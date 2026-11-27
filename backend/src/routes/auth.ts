@@ -46,6 +46,43 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
   }
 }
 
+const AUTH_FAILURE_WINDOW_MS = 15 * 60 * 1000
+const AUTH_MAX_FAILURES = 10
+const authFailures = new Map<string, { count: number; resetAt: number }>()
+
+function failureKey(request: FastifyRequest, email: string): string {
+  return `${request.ip}:${email.trim().toLowerCase()}`
+}
+
+function isThrottled(key: string): boolean {
+  const entry = authFailures.get(key)
+  if (!entry) return false
+  if (entry.resetAt <= Date.now()) {
+    authFailures.delete(key)
+    return false
+  }
+  return entry.count >= AUTH_MAX_FAILURES
+}
+
+function recordFailure(key: string): void {
+  const now = Date.now()
+  const entry = authFailures.get(key)
+  if (!entry || entry.resetAt <= now) {
+    authFailures.set(key, { count: 1, resetAt: now + AUTH_FAILURE_WINDOW_MS })
+  } else {
+    entry.count += 1
+  }
+  if (authFailures.size > 5000) {
+    for (const [candidate, value] of authFailures) {
+      if (value.resetAt <= now) authFailures.delete(candidate)
+    }
+  }
+}
+
+function clearFailures(key: string): void {
+  authFailures.delete(key)
+}
+
 // Helper to convert Fastify request to standard Request for auth.handler
 function toWebRequest(request: FastifyRequest): Request {
   const host = getTrustedHost(request.headers.host)
@@ -82,6 +119,9 @@ async function forwardWebResponse(webResponse: Response, reply: FastifyReply, ur
   const contentType = webResponse.headers.get('content-type') || ''
   if (contentType.includes('application/json')) {
     const body = await webResponse.json()
+    if (body && typeof body === 'object' && 'token' in body && /\/auth\/(sign-in|sign-up)/.test(url)) {
+      delete (body as Record<string, unknown>).token
+    }
     const normalized = normalizeAuthError(url, webResponse.status, body)
     reply.status(normalized.status).send(normalized.body)
   } else {
@@ -97,7 +137,7 @@ export async function authRoutes(app: FastifyInstance) {
   // global 100/min limit plus the platform proxy). Configurable via env for
   // dev/E2E; production keeps the default.
   await app.register(rateLimit, {
-    max: parseInt(process.env.AUTH_RATE_MAX ?? '500', 10),
+    max: parseInt(process.env.AUTH_RATE_MAX ?? '100', 10),
     timeWindow: '15 minutes',
   })
 
@@ -105,8 +145,22 @@ export async function authRoutes(app: FastifyInstance) {
   app.all('/auth/*', async (request, reply) => {
     try {
       const body = request.body as Record<string, unknown> | null
+      const signIn = request.url.includes('/auth/sign-in/email')
+      const signUp = request.url.includes('/auth/sign-up/email')
+      const emailForLimit = signIn && typeof body?.email === 'string' ? body.email.trim().toLowerCase() : null
+      const limitKey = emailForLimit ? failureKey(request, emailForLimit) : null
 
-      if (request.url.includes('/auth/sign-in/email')) {
+      if (signIn && limitKey && isThrottled(limitKey)) {
+        logSecurityEvent(request, { event: 'auth.sign_in.throttled', email: emailForLimit ?? undefined })
+        return reply.status(429).send({
+          error: {
+            code: 'TOO_MANY_ATTEMPTS',
+            message: 'Demasiados intentos. Inténtalo más tarde.',
+          },
+        })
+      }
+
+      if (signIn) {
         const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : null
         if (email) {
           const account = await userAdminService.findForLogin(email)
@@ -132,10 +186,14 @@ export async function authRoutes(app: FastifyInstance) {
 
       const email = typeof body?.email === 'string' ? body.email : undefined
 
-      if (request.url.includes('/auth/sign-in/email') && webResponse.status >= 400) {
+      if (signIn && webResponse.status >= 400) {
+        if (limitKey) recordFailure(limitKey)
         logSecurityEvent(request, { event: 'auth.sign_in.failed', email })
       }
-      if (request.url.includes('/auth/sign-up/email') && webResponse.status >= 400) {
+      if (signIn && webResponse.status < 400 && limitKey) {
+        clearFailures(limitKey)
+      }
+      if (signUp && webResponse.status >= 400) {
         logSecurityEvent(request, { event: 'auth.sign_up.failed', email })
       }
       if (request.url.includes('/auth/sign-out')) {

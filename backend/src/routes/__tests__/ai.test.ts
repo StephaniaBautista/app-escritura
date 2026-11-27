@@ -95,17 +95,15 @@ describe('AI route authorization and JSON contracts', () => {
   it('accepts every documented suggestion kind without auto-applying fields', async () => {
     service.suggest.mockResolvedValue({ suggestions: [], sources: [source], provider: 'balanced', model: 'test' })
     for (const [path, body] of [['suggestions', { documentId: 'd1', draftContent: 'Draft' }],
-      ['character-suggestions', { characterId: 'p1' }], ['subplot-suggestions', { subplotId: 's1' }]] as const) {
+      ['subplot-suggestions', { subplotId: 's1' }]] as const) {
       const response = await app.inject({ method: 'POST', url: `${base}/${path}`, payload: body })
       expect(response.statusCode).toBe(200)
       expect(response.json().sources).toEqual([source])
     }
   })
-  it('limits the editor draft size and requires character id', async () => {
+  it('limits the editor draft size', async () => {
     const draft = await app.inject({ method: 'POST', url: `${base}/suggestions`, payload: { documentId: 'd1', draftContent: 'x'.repeat(56001) } })
-    const character = await app.inject({ method: 'POST', url: `${base}/character-suggestions`, payload: {} })
     expect(draft.statusCode).toBe(400)
-    expect(character.statusCode).toBe(400)
     expect(service.suggest).not.toHaveBeenCalled()
   })
   it.each([

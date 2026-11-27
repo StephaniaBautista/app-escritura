@@ -40,9 +40,9 @@ function notFound(reply: import('fastify').FastifyReply) {
   return reply.code(404).send({ error: 'NOT_FOUND' })
 }
 
-async function removeStoredPdf(url: string | null | undefined) {
+async function removeStoredPdf(url: string | null | undefined, loreId: string) {
   if (!url) return
-  await storageService.deleteCharacterImage(url).catch(() => undefined)
+  await storageService.deleteLorePdf(url, loreId).catch(() => undefined)
 }
 
 export async function loreRoutes(app: FastifyInstance) {
@@ -126,7 +126,7 @@ export async function loreRoutes(app: FastifyInstance) {
           name: sanitizePdfName(file.filename || 'adjunto.pdf'),
         })
         if (!entry) return notFound(reply)
-        if (existing.pdfUrl) await removeStoredPdf(existing.pdfUrl)
+        if (existing.pdfUrl) await removeStoredPdf(existing.pdfUrl, id)
         return entry
       } catch (err: unknown) {
         if (err instanceof StorageUnavailableError) {
@@ -156,7 +156,7 @@ export async function loreRoutes(app: FastifyInstance) {
       if (!existing) return notFound(reply)
       const entry = await worldbuildingService.clearLorePdf(id, user.id)
       if (!entry) return notFound(reply)
-      await removeStoredPdf(existing.pdfUrl)
+      await removeStoredPdf(existing.pdfUrl, id)
       return entry
     },
   })
@@ -174,7 +174,7 @@ export async function loreRoutes(app: FastifyInstance) {
       const { id } = request.params as { id: string }
       const removed = await worldbuildingService.removeLore(id, user.id)
       if (!removed) return notFound(reply)
-      await removeStoredPdf(removed.pdfUrl)
+      await removeStoredPdf(removed.pdfUrl, id)
       return reply.code(204).send()
     },
   })

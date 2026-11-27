@@ -1,8 +1,7 @@
 import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { E2E_PASSWORD as PASSWORD, ADMIN_EMAIL as EMAIL_ADMIN } from './helpers/credentials'
 
 const API = 'http://127.0.0.1:3001/api'
-const PASSWORD = 'Test1234!'
-const EMAIL_ADMIN = 'test@archivum.app'
 
 let ctx: { req: APIRequestContext; createdQuestionIds: string[]; createdTemplateIds: string[] }
 let authState: Awaited<ReturnType<Page['context']['storageState']>>

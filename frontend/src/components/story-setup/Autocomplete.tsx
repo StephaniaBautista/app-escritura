@@ -77,8 +77,12 @@ export function Autocomplete({
   }
 
   const doCreate = async (label: string, chosenFandoms: string[]) => {
-    const option = await addStoreOption(optionType ?? 'tag', label, label, chosenFandoms)
-    selectValue(option.value)
+    try {
+      const option = await addStoreOption(optionType ?? 'tag', label, label, chosenFandoms)
+      selectValue(option.value)
+    } catch {
+      selectValue(label)
+    }
   }
 
   const createOption = async (raw: string) => {

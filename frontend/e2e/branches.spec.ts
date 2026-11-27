@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
+import { ADMIN_EMAIL, E2E_PASSWORD } from './helpers/credentials'
 
 const API = 'http://127.0.0.1:3001/api'
 
@@ -21,7 +22,7 @@ test.describe('Branches API (ramas + merge)', () => {
     const request = await playwright.request.newContext()
 
     const loginRes = await request.post(`${API}/auth/sign-in/email`, {
-      data: { email: 'test@archivum.app', password: 'Test1234!' },
+      data: { email: ADMIN_EMAIL, password: E2E_PASSWORD },
       maxRedirects: 5,
     })
     if (loginRes.status() >= 400) {

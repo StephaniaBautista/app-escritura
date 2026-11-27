@@ -1,13 +1,15 @@
 import type { FastifyInstance } from 'fastify'
 import { requirePermission } from '../lib/session.js'
 import { prisma } from '../lib/prisma.js'
-import { roleService } from '../services/role-service.js'
 import { userAdminService, USER_STATUSES, type UserStatus } from '../services/user-admin-service.js'
+import { logSecurityEvent } from '../lib/security-log.js'
 
 const STATUS_MESSAGES: Record<string, string> = {
   'self-target': 'No puedes modificar tu propia cuenta',
-  'protected-admin': 'No puedes modificar a otro superadmin',
+  'protected-admin': 'No puedes modificar a otro administrador',
   'invalid-until': 'Fecha de suspensión inválida o no futura',
+  'invalid-role': 'El rol no existe',
+  'forbidden': 'Solo un superadministrador puede asignar ese rol',
   'not-found': 'Usuario no encontrado',
 }
 
@@ -52,15 +54,18 @@ export async function adminUsersRoutes(app: FastifyInstance) {
     const { id } = request.params as { id: string }
     const { role } = request.body as { role: string }
 
-    const roleExists = await roleService.findByName(role)
-    if (!roleExists) {
-      return reply.status(400).send({ error: { code: 'INVALID_ROLE', message: 'Rol no existe' } })
+    const result = await userAdminService.setRole(user.id, id, role)
+    if (!result.ok) {
+      const status = result.reason === 'not-found' ? 404 : result.reason === 'invalid-role' ? 400 : 403
+      return reply.status(status).send({
+        error: {
+          code: result.reason.toUpperCase(),
+          message: STATUS_MESSAGES[result.reason] ?? 'Operación no permitida',
+        },
+      })
     }
 
-    const target = await prisma.user.findUnique({ where: { id } })
-    if (!target) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Usuario no encontrado' } })
-
-    await prisma.user.update({ where: { id }, data: { role } })
+    logSecurityEvent(request, { event: 'admin.user.role_changed', userId: user.id, detail: `target:${id} role:${role}` })
     return { ok: true }
   })
 

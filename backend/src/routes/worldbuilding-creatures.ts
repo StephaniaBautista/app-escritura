@@ -38,9 +38,9 @@ function notFound(reply: import('fastify').FastifyReply) {
   return reply.code(404).send({ error: 'NOT_FOUND' })
 }
 
-async function removeStoredFile(url: string | null | undefined) {
+async function removeStoredFile(url: string | null | undefined, creatureId: string) {
   if (!url) return
-  await storageService.deleteCharacterImage(url).catch(() => undefined)
+  await storageService.deleteCreatureImage(url, creatureId).catch(() => undefined)
 }
 
 export async function creatureRoutes(app: FastifyInstance) {
@@ -124,7 +124,7 @@ export async function creatureRoutes(app: FastifyInstance) {
         const imageUrl = await storageService.uploadCreatureImage(id, parsed.buffer, parsed.mime)
         const creature = await worldbuildingService.attachCreatureImage(id, user.id, imageUrl)
         if (!creature) return notFound(reply)
-        if (existing.imageUrl) await removeStoredFile(existing.imageUrl)
+        if (existing.imageUrl) await removeStoredFile(existing.imageUrl, id)
         return creature
       } catch (err: unknown) {
         if (err instanceof StorageUnavailableError) {
@@ -154,7 +154,7 @@ export async function creatureRoutes(app: FastifyInstance) {
       if (!existing) return notFound(reply)
       const creature = await worldbuildingService.clearCreatureImage(id, user.id)
       if (!creature) return notFound(reply)
-      await removeStoredFile(existing.imageUrl)
+      await removeStoredFile(existing.imageUrl, id)
       return creature
     },
   })
@@ -174,7 +174,7 @@ export async function creatureRoutes(app: FastifyInstance) {
       if (!existing) return notFound(reply)
       const removed = await worldbuildingService.removeCreature(id, user.id)
       if (!removed) return notFound(reply)
-      await removeStoredFile(existing.imageUrl)
+      await removeStoredFile(existing.imageUrl, id)
       return reply.code(204).send()
     },
   })

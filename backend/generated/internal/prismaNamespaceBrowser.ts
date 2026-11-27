@@ -806,6 +806,7 @@ export type SharedLinkScalarFieldEnum = (typeof SharedLinkScalarFieldEnum)[keyof
 export const SharedCommentScalarFieldEnum = {
   id: 'id',
   sharedLinkId: 'sharedLinkId',
+  pageId: 'pageId',
   blockIndex: 'blockIndex',
   quote: 'quote',
   body: 'body',

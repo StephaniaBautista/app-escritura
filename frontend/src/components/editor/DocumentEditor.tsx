@@ -15,6 +15,8 @@ import type { AiSuggestion } from '@/types/ai'
 import { AiHighlights, aiHighlightsKey, findQuoteRanges } from '@/components/ai/AiHighlights'
 import '@/components/ai/ai.css'
 import { ParagraphSpacing } from './extensions/ParagraphSpacing'
+import { CommentFocus, commentFocusKey } from './extensions/CommentFocus'
+import './editor.css'
 import { Check, Loader2, AlertCircle } from 'lucide-react'
 
 interface DocumentEditorProps {
@@ -24,6 +26,8 @@ interface DocumentEditorProps {
   onContentChange?: (text: string) => void
   suggestions?: AiSuggestion[]
   revealSuggestion?: { suggestion: AiSuggestion; sequence: number } | null
+  focusBlock?: number | null
+  focusKey?: string | null
 }
 
 function StatusIndicator({ status }: { status: SaveStatus }) {
@@ -46,7 +50,7 @@ function StatusIndicator({ status }: { status: SaveStatus }) {
   )
 }
 
-export function DocumentEditor({ documentId, initialContent, onKeystroke, onContentChange, suggestions, revealSuggestion }: DocumentEditorProps) {
+export function DocumentEditor({ documentId, initialContent, onKeystroke, onContentChange, suggestions, revealSuggestion, focusBlock, focusKey }: DocumentEditorProps) {
   const { t } = useTranslation()
   const recordWritingInput = useWritingActivity(documentId)
   const contentRef = useRef<Record<string, unknown> | null>(null)
@@ -58,6 +62,7 @@ export function DocumentEditor({ documentId, initialContent, onKeystroke, onCont
         paragraph: false,
       }),
       ParagraphSpacing,
+      CommentFocus,
       AiHighlights,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       TextStyleKit.configure({
@@ -127,6 +132,42 @@ export function DocumentEditor({ documentId, initialContent, onKeystroke, onCont
     const range = findQuoteRanges(editor.state.doc, revealSuggestion.suggestion.quote ?? '')[0]
     if (range) editor.chain().focus().setTextSelection(range).scrollIntoView().run()
   }, [editor, documentId, revealSuggestion])
+
+  useEffect(() => {
+    if (!editor || focusBlock === null || focusBlock === undefined) return
+    const nonce = focusKey ?? String(focusBlock)
+    let frame = 0
+    let scroll = 0
+    let fade = 0
+    const setFocus = (blockIndex: number | null) => {
+      if (editor.isDestroyed) return
+      editor.view.dispatch(editor.state.tr.setMeta(commentFocusKey, { blockIndex, nonce: blockIndex === null ? null : nonce }))
+    }
+    const scrollToBlock = () => {
+      if (editor.isDestroyed) return
+      let index = 0
+      let offset: number | null = null
+      editor.state.doc.forEach((_node, position) => {
+        if (index === focusBlock) offset = position
+        index += 1
+      })
+      if (offset === null) return
+      const node = editor.view.nodeDOM(offset)
+      if (node instanceof HTMLElement) node.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+    setFocus(null)
+    frame = window.requestAnimationFrame(() => {
+      setFocus(focusBlock)
+      scroll = window.setTimeout(scrollToBlock, 60)
+      fade = window.setTimeout(() => setFocus(null), 6200)
+    })
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.clearTimeout(scroll)
+      window.clearTimeout(fade)
+      setFocus(null)
+    }
+  }, [editor, focusBlock, focusKey])
 
   return (
     <div className="flex flex-col h-full">

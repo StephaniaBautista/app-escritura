@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useSettingsStore } from '@/stores/settings-store'
 import type { AutoVersionConfig } from '@/types/settings'
-import { SettingsSwitch } from '../SettingsSwitch'
+import { Switch } from '@/components/ui/Switch'
 
 interface TriggerRowProps {
   label: string
@@ -23,7 +23,7 @@ function TriggerRow({ label, description, enabled, intervalMs, intervalOptions, 
           <h3>{label}</h3>
           <p>{description}</p>
         </div>
-        <SettingsSwitch
+        <Switch
           checked={enabled}
           label={`${t('settings.autoVersion.enabled')}: ${label}`}
           onToggle={onToggle}

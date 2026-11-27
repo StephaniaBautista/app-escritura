@@ -951,6 +951,7 @@ model SharedLink {
 model SharedComment {
   id           String    @id @default(cuid())
   sharedLinkId String
+  pageId       String?
   blockIndex   Int
   quote        String    @default("")
   body         String

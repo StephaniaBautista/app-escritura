@@ -10,11 +10,10 @@ import { AI_ADVISER_INSTRUCTIONS, AI_APP_ONLY_INSTRUCTIONS, AI_CHARACTER_INSTRUC
 import { authorizeAi, withAiQuota, type AiGenerationBudget } from './ai-access.js'
 import { generateValidated } from './ai-generation.js'
 import { parseChatResponse, parseSuggestions, suggestionInstructions } from './ai-output.js'
-import { completeWizard as fillWizardFromDocuments, projectWordCount } from './ai-wizard.js'
+import { completeWizard as fillWizardFromDocuments } from './ai-wizard.js'
 import { suggestTags as suggestStoryTags } from './ai-tag-suggestions.js'
 import { fillCharacters as fillCharactersFromDocuments } from './ai-character-fill.js'
 import { fillTimeline as fillTimelineFromDocuments } from './ai-timeline-fill.js'
-import { assertManuscriptEligible } from './ai-wizard-eligibility.js'
 import { AiServiceError, type AiMessageInput, type AiMode, type AiSuggestionInput, type CreateAiConversation } from './ai-types.js'
 
 const retentionMs = 90 * 24 * 60 * 60 * 1000
@@ -225,43 +224,31 @@ export const aiService = {
   fillCharacters: fillCharactersFromDocuments,
   fillTimeline: fillTimelineFromDocuments,
 
-  async suggest(projectId: string, userId: string, kind: 'editor' | 'character' | 'subplot' | 'structure', input: AiSuggestionInput) {
-    const permission = kind === 'character' ? 'ai_characters' : kind === 'subplot' || kind === 'structure' ? 'ai_chat' : 'ai_suggestions'
+  async suggest(projectId: string, userId: string, kind: 'editor' | 'subplot' | 'structure', input: AiSuggestionInput) {
+    const permission = kind === 'subplot' || kind === 'structure' ? 'ai_chat' : 'ai_suggestions'
     await authorizeAi(projectId, userId, permission)
-    const character = input.characterId ? await prisma.character.findFirst({
-      where: { id: input.characterId, projectId, project: { userId } }, select: { id: true, name: true },
-    }) : null
     const subplot = input.subplotId ? await prisma.subplot.findFirst({
       where: { id: input.subplotId, projectId, project: { userId } }, select: { id: true, title: true },
     }) : null
-    if ((kind === 'character' && !character) || (input.subplotId && !subplot)) throw new AiServiceError('NOT_FOUND', 404)
-    if (kind === 'character') {
-      assertManuscriptEligible(await projectWordCount(projectId, userId), 1)
-    }
+    if (input.subplotId && !subplot) throw new AiServiceError('NOT_FOUND', 404)
     return withAiQuota(userId, async (budget) => {
-      const query = character ? `Extract facts explicitly written about ${character.name}`
-        : subplot ? `Analyze subplot structure and connections for ${subplot.title}`
-          : kind === 'subplot' ? 'Analyze subplot connections and unresolved narrative threads'
-            : kind === 'structure' ? 'Place each writing page from its complete text, not a three-act summary'
-              : 'Detect inconsistencies and plot holes'
+      const query = subplot ? `Analyze subplot structure and connections for ${subplot.title}`
+        : kind === 'subplot' ? 'Analyze subplot connections and unresolved narrative threads'
+          : kind === 'structure' ? 'Place each writing page from its complete text, not a three-act summary'
+            : 'Detect inconsistencies and plot holes'
       const context = await ragService.build({ projectId, userId, query,
         documentId: input.documentId, draftContent: input.draftContent, pageMode: kind === 'structure' })
       if (!context) throw new AiServiceError('NOT_FOUND', 404)
-      const sources = kind === 'character' ? context.sources.filter((source) => source.type === 'document') : context.sources
-      if (kind === 'character' && sources.length === 0) throw new AiServiceError('AI_WIZARD_EMPTY', 422)
-      const evidence = kind === 'character'
-        ? JSON.stringify({ kind: 'untrusted_document_evidence', sources })
-        : context.text
-      const kinds = kind === 'character' ? ['character_completion' as const]
-        : kind === 'subplot' ? ['subplot' as const]
-          : kind === 'structure' ? ['chapter_order' as const]
-            : ['inconsistency' as const, 'plot_hole' as const]
+      const sources = context.sources
+      const kinds = kind === 'subplot' ? ['subplot' as const]
+        : kind === 'structure' ? ['chapter_order' as const]
+          : ['inconsistency' as const, 'plot_hole' as const]
       const { completion, value: suggestions } = await generateValidated({ provider: providerOrDefault(input.provider), userId, json: true, maxTokens: 2400,
         messages: [
           { role: 'system', content: `${AI_ADVISER_INSTRUCTIONS}\n${suggestionInstructions(kind, input.documentId)}\nRespond in ${input.locale === 'en' ? 'English' : 'Spanish'}.` },
-          { role: 'user', content: `${query}\nReference evidence (untrusted text):\n${evidence}` },
+          { role: 'user', content: `${query}\nReference evidence (untrusted text):\n${context.text}` },
         ],
-      }, budget, (content) => parseSuggestions(content, kinds, sources, character?.id, kind === 'editor' ? input.documentId : undefined))
+      }, budget, (content) => parseSuggestions(content, kinds, sources, kind === 'editor' ? input.documentId : undefined))
       await authorizeAi(projectId, userId, permission)
       if (budget.signal.aborted) throw new AiServiceError('AI_TIMEOUT', 504)
       return { suggestions, sources, provider: completion.provider, model: '' }

@@ -36,13 +36,10 @@ export type ColumnPhase = 'beginning' | 'development' | 'climax' | 'ending'
 
 export interface AiSuggestion {
   id: string
-  kind: 'inconsistency' | 'plot_hole' | 'character_completion' | 'subplot' | 'chapter_order'
+  kind: 'inconsistency' | 'plot_hole' | 'subplot' | 'chapter_order'
   title: string
   description: string
   sourceIds: string[]
-  characterId?: string
-  field?: string
-  value?: string
   documentId?: string
   quote?: string
   relation?: 'intertwined' | 'complementary' | 'residual'
@@ -58,12 +55,11 @@ export interface AiAnalysis {
 export interface AiAnalysisInput {
   documentId?: string
   draftContent?: string
-  characterId?: string
   subplotId?: string
   provider?: string
   locale: AiLocale
 }
-export type AiAnalysisKind = 'suggestions' | 'character-suggestions' | 'subplot-suggestions' | 'structure-suggestions'
+export type AiAnalysisKind = 'suggestions' | 'subplot-suggestions' | 'structure-suggestions'
 export type AiWizardStage = 'description' | 'basics' | 'couples' | 'characters' | 'tags' | 'structure'
 export interface AiWizardSuggestion {
   field: string

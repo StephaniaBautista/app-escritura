@@ -1,8 +1,7 @@
 import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { ADMIN_EMAIL as EMAIL, E2E_PASSWORD as PASSWORD } from './helpers/credentials'
 
 const API = 'http://localhost:3001/api'
-const EMAIL = 'test@archivum.app'
-const PASSWORD = 'Test1234!'
 
 let req: APIRequestContext
 let projectId: string

@@ -1,11 +1,13 @@
-import { useEffect, useState, useRef, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router'
+import { useEffect, useMemo, useState, useRef, useCallback } from 'react'
+import { useParams, useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Plus, FileText, BookOpen, FolderOpen, History, Download } from 'lucide-react'
+import { Plus, FileText, BookOpen, FolderOpen, History, Download, MessageSquare } from 'lucide-react'
 import { useDocumentStore } from '@/stores/document-store'
 import { useToastStore } from '@/stores/toast-store'
 import { useActivityStore } from '@/stores/activity-store'
 import { useSettingsStore } from '@/stores/settings-store'
+import { useSharedInboxStore } from '@/stores/shared-inbox-store'
+import { commentsForDocument } from '@/components/sharing/inbox-groups'
 import { getDocumentRootId, getDocumentTabs, getFirstTabId } from '@/lib/document-tabs'
 import { DocumentEditor } from '@/components/editor/DocumentEditor'
 import { Sidebar } from '@/components/sidebar/Sidebar'
@@ -20,11 +22,13 @@ import { EditorReviewPanel } from '@/components/ai/EditorReviewPanel'
 import { ExportPanel } from '@/components/export/ExportPanel'
 import type { AiSuggestion } from '@/types/ai'
 import { useAutoVersion } from '@/hooks/useAutoVersion'
+import { useReviewVisibility } from '@/hooks/useReviewVisibility'
 
 let lastLoadedEditorProjectId: string | null = null
 
 export function EditorPage() {
   const { projectId, documentId } = useParams<{ projectId: string; documentId?: string }>()
+  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { t } = useTranslation()
   const {
@@ -39,10 +43,21 @@ export function EditorPage() {
     updateDocument,
   } = useDocumentStore()
 
+  const inboxComments = useSharedInboxStore((state) => state.comments)
+  const inboxScope = useSharedInboxStore((state) => state.panelDocumentId)
+  const openInbox = useSharedInboxStore((state) => state.openPanel)
+  const closeInbox = useSharedInboxStore((state) => state.closePanel)
+  useEffect(() => () => { closeInbox() }, [closeInbox])
+
+  const pendingComments = useMemo(() => {
+    if (!currentDocument) return 0
+    return commentsForDocument(inboxComments, currentDocument.id).filter((comment) => !comment.resolved).length
+  }, [inboxComments, currentDocument])
+
   const [aiDraft, setAiDraft] = useState<{ documentId: string; text: string } | null>(null)
   const [aiSuggestions, setAiSuggestions] = useState<AiSuggestion[]>([])
   const [aiReveal, setAiReveal] = useState<{ suggestion: AiSuggestion; sequence: number } | null>(null)
-  const [reviewVisible, setReviewVisible] = useState(true)
+  const { visible: reviewVisible, toggle: toggleReviewVisibility } = useReviewVisibility(documentId)
   const [reviewActive, setReviewActive] = useState(() => useSettingsStore.getState().getUiPrefs().reviewEnabledByDefault === true)
   const onDraftChange = useCallback((text: string) => {
     if (documentId) setAiDraft({ documentId, text })
@@ -65,6 +80,12 @@ export function EditorPage() {
   const activityThrottleRef = useRef<{ docId: string; at: number } | null>(null)
 
   const draftContent = aiDraft && aiDraft.documentId === documentId ? aiDraft.text : undefined
+  const focusBlockParam = searchParams.get('commentBlock')
+  const parsedFocusBlock = focusBlockParam !== null && /^\d+$/.test(focusBlockParam) ? Number(focusBlockParam) : null
+  const focusBlock = parsedFocusBlock !== null && Number.isSafeInteger(parsedFocusBlock) ? parsedFocusBlock : null
+  const focusKey = focusBlock === null
+    ? null
+    : `${searchParams.get('commentId') ?? ''}:${focusBlock}:${searchParams.get('commentAt') ?? ''}`
 
   const hasUnsavedChanges = useCallback(() => hasChangesRef.current, [])
 
@@ -254,10 +275,44 @@ export function EditorPage() {
               </p>
             )}
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (inboxScope === currentDocument.id) {
+                closeInbox()
+                return
+              }
+              openInbox({
+                id: currentDocument.id,
+                title: currentDocument.title,
+                parentTitle: currentDocument.parent?.title ?? null,
+              })
+            }}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors hover:opacity-80 flex-shrink-0"
+            style={{
+              color: inboxScope === currentDocument.id ? 'var(--color-accent)' : 'var(--color-ink-light)',
+              border: '1px solid var(--color-paper-lines)',
+              background: inboxScope === currentDocument.id ? 'var(--color-accent-light)' : 'transparent',
+            }}
+            title={t('sharingApp.inboxTitle')}
+            aria-label={t('sharingApp.inboxTitle')}
+            aria-pressed={inboxScope === currentDocument.id}
+          >
+            <MessageSquare className="w-4 h-4" />
+            <span className="hidden sm:inline">{t('sharingApp.comments')}</span>
+            {pendingComments > 0 && (
+              <span
+                className="inline-flex h-[1.05rem] min-w-[1.05rem] items-center justify-center rounded-full px-1 text-[0.65rem] font-bold"
+                style={{ background: 'var(--color-accent)', color: 'var(--color-paper)', fontFamily: 'var(--font-mono)' }}
+              >
+                {pendingComments > 99 ? '99+' : pendingComments}
+              </span>
+            )}
+          </button>
           <ReviewToggle
             visible={reviewVisible}
             active={reviewActive}
-            onToggleVisibility={() => setReviewVisible((value) => !value)}
+            onToggleVisibility={toggleReviewVisibility}
           />
           <button
             type="button"
@@ -292,6 +347,8 @@ export function EditorPage() {
               suggestions={aiSuggestions}
               revealSuggestion={aiReveal}
               initialContent={currentDocument.content as Record<string, unknown>}
+              focusBlock={focusBlock}
+              focusKey={focusKey}
               onKeystroke={() => {
                 hasChangesRef.current = true
                 handleKeystroke()

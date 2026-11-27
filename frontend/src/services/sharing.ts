@@ -28,6 +28,7 @@ export interface SharedLink {
 
 export interface SharedComment {
   id: string
+  pageId: string | null
   blockIndex: number
   quote: string
   body: string
@@ -36,11 +37,19 @@ export interface SharedComment {
   createdAt: string
   orphan: boolean
   effectiveBlockIndex: number | null
+  canManage: boolean
+  canDelete: boolean
 }
 
 export interface BlockOutline {
   type: string
   text: string
+}
+
+export interface SharedChildPage {
+  id: string
+  title: string
+  blocks: BlockOutline[]
 }
 
 export interface SharedDocument {
@@ -50,8 +59,26 @@ export interface SharedDocument {
   ownerName: string
   includeChildren: boolean
   allowComments: boolean
-  children: { title: string; blocks: BlockOutline[] }[]
+  children: SharedChildPage[]
   comments: SharedComment[]
+}
+
+export interface SharedInboxItem {
+  id: string
+  token: string
+  documentId: string
+  documentTitle: string
+  projectId: string
+  pageId: string | null
+  pageTitle: string
+  blockIndex: number
+  effectiveBlockIndex: number | null
+  quote: string
+  body: string
+  authorName: string
+  resolved: boolean
+  orphan: boolean
+  createdAt: string
 }
 
 export interface SharedWithMeItem {
@@ -70,7 +97,21 @@ export const sharingApi = {
       body: JSON.stringify(data),
     }),
 
-  getLink: (documentId: string) => fetchJson<SharedLink>(`${API}/documents/${documentId}/share`),
+  getLink: async (documentId: string): Promise<SharedLink | null> => {
+    const res = await fetch(`${API}/documents/${documentId}/share`, { credentials: 'include' })
+    if (res.status === 404) return null
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ error: { message: `Error ${res.status}` } }))
+      throw new Error(error.error?.message || `Error ${res.status}`)
+    }
+    return res.json()
+  },
+
+  updateLink: (documentId: string, data: { includeChildren?: boolean; allowComments?: boolean }) =>
+    fetchJson<SharedLink>(`${API}/documents/${documentId}/share`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
 
   revokeLink: (documentId: string) =>
     fetchJson<void>(`${API}/documents/${documentId}/share`, { method: 'DELETE' }),
@@ -81,7 +122,7 @@ export const sharingApi = {
 
   addComment: (
     token: string,
-    data: { blockIndex: number; quote?: string; body: string; authorName?: string },
+    data: { pageId?: string | null; blockIndex: number; quote?: string; body: string; authorName?: string },
   ) =>
     fetchJson<SharedComment>(`${API}/shared/${token}/comments`, {
       method: 'POST',
@@ -101,6 +142,8 @@ export const sharingApi = {
     fetchJson<void>(`${API}/shared/${token}/comments/${commentId}`, { method: 'DELETE' }),
 
   listSharedWithMe: () => fetchJson<SharedWithMeItem[]>(`${API}/shared-with-me`),
+
+  inbox: () => fetchJson<SharedInboxItem[]>(`${API}/shared-inbox`),
 }
 
 export function sharedDocumentUrl(token: string): string {

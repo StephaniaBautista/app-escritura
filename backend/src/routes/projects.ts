@@ -222,8 +222,8 @@ export async function projectRoutes(app: FastifyInstance) {
       if (!project) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Proyecto no encontrado' } })
       return project
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Configuración inválida'
-      return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message } })
+      request.log.warn({ err, projectId: id }, 'timeline config update failed')
+      return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'Configuración inválida' } })
     }
   })
 

@@ -8,6 +8,33 @@ Documentacion de la API de Archivum.
 
 Descarga del documento (o documento + capítulos) a PDF, Markdown, HTML con CSS o HTML listo para pegar en AO3: [contrato](./export.md). `POST /api/documents/:id/export`; tag Swagger `Export`.
 
+### Compartir y comentarios (Fase 12 / M94 / M96)
+
+Links públicos de lectura con comentarios anclados a párrafos. Tag Swagger `Sharing`.
+
+| Método | Ruta | Qué hace |
+|--------|------|----------|
+| `POST` | `/api/documents/:id/share` | Crea el link público del documento (rota el anterior) |
+| `GET` | `/api/documents/:id/share` | Link activo del documento; `404` si no hay |
+| `PATCH` | `/api/documents/:id/share` | Cambia `includeChildren`/`allowComments` sin rotar el token (M94) |
+| `DELETE` | `/api/documents/:id/share` | Revoca el link activo |
+| `GET` | `/api/shared/:token` | Documento compartido (público, sin cuenta) |
+| `GET` | `/api/shared/:token/comments` | Comentarios del link (público) |
+| `POST` | `/api/shared/:token/comments` | Comenta un párrafo de una página (`pageId` opcional; anónimo sin sesión, `10/min`) |
+| `PATCH` | `/api/shared/:token/comments/:commentId` | Resolver/reabrir (solo dueño) |
+| `DELETE` | `/api/shared/:token/comments/:commentId` | Borrar (dueño o autor) |
+| `POST` | `/api/shared/:token/view` | Registra visita para «Compartidos conmigo» |
+| `GET` | `/api/shared-with-me` | Links visitados por el usuario |
+| `GET` | `/api/shared-inbox` | Comentarios de lectores en los links activos del usuario (M99) |
+
+- Las subpáginas de `GET /api/shared/:token` salen en el mismo orden que el árbol del editor (`order` y, en empate, `createdAt`); la página pública las muestra de una en una (M97).
+- `GET /api/shared-inbox` devuelve hasta 200 comentarios de los links activos del dueño, del más reciente al más antiguo, con token, proyecto, documento, página, número de párrafo y cita. Es la bandeja del escritor; la última visita se guarda en `uiPrefs.sharedInboxSeenAt` para el contador de no leídos (M99).
+- Cada comentario incluye `pageId` (`null` = documento raíz), `canManage` y `canDelete` según el lector de la sesión (anónimo: ambos `false`), para que la UI no ofrezca acciones que la API rechaza.
+- `pageId` debe ser el documento raíz o una subpágina incluida en el link; el servidor valida la página y ancla la cita contra su contenido. `GET /api/shared/:token` devuelve `children[].id` para direccionarlas (M96).
+- Sin `allowComments`, `POST /shared/:token/comments` responde `403 COMMENTS_DISABLED` y la página pública no muestra ninguna afordancia de comentario.
+- `authorName` es siempre opcional: si se envía (incluida cadena vacía = «Anónimo») manda sobre la identidad; solo si se omite y hay sesión se usa el nombre de la cuenta. Así cualquiera puede comentar sin cuenta y un lector con sesión puede elegir un pseudónimo o el anonimato (M96, M98).
+- `PATCH /documents/:id/share` existe porque `POST` rota el token: cambiar una opción no debe romper el link ya repartido (M94).
+
 ### Mapas (M70)
 
 Varios lienzos por proyecto, JSON de objetos (iconos, trazos, formas, texto) e imagen de fondo: [contrato](./maps.md). Tag Swagger `Worldbuilding`.
@@ -147,7 +174,7 @@ Reglas:
 - Si no se envía `branchId`, la versión se crea en la rama `main` (fallback).
 
 ### Settings
-- `GET /api/settings` y `PATCH /api/settings` — tema, idioma, versionado automático y `uiPrefs`. Las preferencias de IA (`aiToolPresets`, `reviewEnabledByDefault`) viven en `uiPrefs`; `GET` añade `aiModes` (sin claves). Detalle en [ai.md](./ai.md).
+- `GET /api/settings` y `PATCH /api/settings` — tema, idioma, versionado automático y `uiPrefs`. Las preferencias de IA (`aiToolPresets`, `reviewEnabledByDefault`) y la última visita a la bandeja de lectores (`sharedInboxSeenAt`) viven en `uiPrefs`; `GET` añade `aiModes` (sin claves). Detalle en [ai.md](./ai.md).
 
 ### Auto-Version (2026-08-01, M22 — actualizado 2026-08-04, M24)
 - `POST /api/auto-version/check/:documentId` - Comprobar y crear snapshot automático según trigger. Body: `{ trigger, lastActivityAt?, branchId? }` (triggers: `inactivity | exit | hourly | daily | weekly | monthly`)

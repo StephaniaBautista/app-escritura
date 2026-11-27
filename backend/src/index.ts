@@ -1,5 +1,5 @@
 import './lib/load-env.js'
-import Fastify from 'fastify'
+import Fastify, { type FastifyRequest } from 'fastify'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
@@ -47,11 +47,32 @@ import { characterOptionService } from './services/character-option-service.js'
 import { storySectionService } from './services/story-section-service.js'
 import { listPresetStatus } from './lib/ai-presets.js'
 
+function redactUrl(url: string): string {
+  return url
+    .replace(/(\/shared\/)[A-Za-z0-9_-]+/g, '$1[REDACTED]')
+    .replace(/([?&]token=)[^&]+/g, '$1[REDACTED]')
+}
+
+function trustProxySetting(): boolean | number {
+  const value = process.env.TRUST_PROXY
+  if (value === 'true') return 1
+  const hops = Number.parseInt(value ?? '', 10)
+  return Number.isFinite(hops) && hops > 0 ? hops : false
+}
+
 const app = Fastify({
-  logger: true,
-  // Trust X-Forwarded-* only when explicitly enabled (production behind a proxy).
-  // Keeps the rate-limit keyed on the real client IP; do NOT enable in dev.
-  trustProxy: process.env.TRUST_PROXY === 'true',
+  logger: {
+    level: 'info',
+    serializers: {
+      req: (request: FastifyRequest) => ({
+        method: request.method,
+        url: redactUrl(request.url),
+        host: request.headers.host,
+        remoteAddress: request.ip,
+      }),
+    },
+  },
+  trustProxy: trustProxySetting(),
 })
 
 // Swagger/OpenAPI configuration
@@ -110,9 +131,7 @@ await app.register(swagger, {
   },
 })
 
-// Swagger UI only in development — exposing the full API schema in production
-// would let an attacker enumerate every endpoint.
-if (process.env.NODE_ENV !== 'production') {
+if (process.env.NODE_ENV === 'development') {
   await app.register(swaggerUi, {
     routePrefix: '/docs',
     uiConfig: {
@@ -241,8 +260,7 @@ await app.register(exportRoutes, { prefix: '/api' })
 await app.register(tagsRoutes, { prefix: '/api' })
 await app.register(sharingRoutes, { prefix: '/api' })
 
-// Test endpoint (development only)
-if (process.env.NODE_ENV !== 'production') {
+if (process.env.NODE_ENV === 'development') {
   app.register(async function apiRoutes(app) {
     app.get('/api/test', {
       schema: {

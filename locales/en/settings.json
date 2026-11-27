@@ -31,7 +31,7 @@
     "title": "Artificial intelligence",
     "description": "Choose the mode for each tool. The adviser chat still has its own selector.",
     "reviewDefault": "Review when opening a document",
-    "reviewDefaultDesc": "If this is off, the text is not analyzed until you turn review on in the editor.",
+    "reviewDefaultDesc": "If this is off, the panel stays hidden and the text is not analyzed until you turn review on in the editor.",
     "mode": "Mode",
     "tools": {
       "review": "Review",

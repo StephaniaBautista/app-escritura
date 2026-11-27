@@ -2,12 +2,22 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { EditorPage } from '../Editor'
 
-const { useDocumentStoreMock, navigateMock, useAutoVersionMock, paramsMock, activityApiMock } = vi.hoisted(() => ({
+const { useDocumentStoreMock, navigateMock, useAutoVersionMock, paramsMock, activityApiMock, inboxStoreMock } = vi.hoisted(() => ({
   useDocumentStoreMock: vi.fn(),
   navigateMock: vi.fn(),
   useAutoVersionMock: vi.fn(() => ({ handleKeystroke: vi.fn() })),
   paramsMock: { projectId: 'proj-1', documentId: 'doc-1' },
   activityApiMock: { addActivity: vi.fn() },
+  inboxStoreMock: {
+    comments: [],
+    panelDocumentId: null as string | null,
+    openPanel: vi.fn(),
+    closePanel: vi.fn(),
+  },
+}))
+
+vi.mock('@/stores/shared-inbox-store', () => ({
+  useSharedInboxStore: (selector: (state: typeof inboxStoreMock) => unknown) => selector(inboxStoreMock),
 }))
 
 vi.mock('@/stores/document-store', () => ({
@@ -25,6 +35,7 @@ vi.mock('@/hooks/useAutoVersion', () => ({
 vi.mock('react-router', () => ({
   useParams: () => paramsMock,
   useNavigate: () => navigateMock,
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
 }))
 
 vi.mock('react-i18next', () => ({
@@ -177,6 +188,21 @@ describe('EditorPage: el documento (contenedor) siempre lleva a una pestaña', (
 
     expect(navigateMock).not.toHaveBeenCalled()
     expect(screen.getByTestId('document-editor')).toBeInTheDocument()
+  })
+
+  it('abre los comentarios del documento abierto desde la barra del documento', () => {
+    paramsMock.documentId = 'tab-1'
+    useDocumentStoreMock.mockReturnValue({
+      ...baseStore,
+      currentDocument: tabDoc,
+      documentTree: tree,
+    })
+
+    render(<EditorPage />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'sharingApp.inboxTitle' }))
+
+    expect(inboxStoreMock.openPanel).toHaveBeenCalledWith({ id: 'tab-1', title: 'Pestaña 1', parentTitle: null })
   })
 
   it('registra la actividad document_edited al editar (una vez por documento, throttle 60s)', () => {

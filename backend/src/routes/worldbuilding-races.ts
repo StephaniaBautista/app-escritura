@@ -50,9 +50,14 @@ function notFound(reply: import('fastify').FastifyReply) {
   return reply.code(404).send({ error: 'NOT_FOUND' })
 }
 
-async function removeStoredFile(url: string | null | undefined) {
+async function removeStoredImage(url: string | null | undefined, raceId: string) {
   if (!url) return
-  await storageService.deleteCharacterImage(url).catch(() => undefined)
+  await storageService.deleteRaceImage(url, raceId).catch(() => undefined)
+}
+
+async function removeStoredPdf(url: string | null | undefined, raceId: string) {
+  if (!url) return
+  await storageService.deleteRacePdf(url, raceId).catch(() => undefined)
 }
 
 export async function raceRoutes(app: FastifyInstance) {
@@ -136,7 +141,7 @@ export async function raceRoutes(app: FastifyInstance) {
         const imageUrl = await storageService.uploadRaceImage(id, parsed.buffer, parsed.mime)
         const race = await worldbuildingService.attachRaceImage(id, user.id, imageUrl)
         if (!race) return notFound(reply)
-        if (existing.imageUrl) await removeStoredFile(existing.imageUrl)
+        if (existing.imageUrl) await removeStoredImage(existing.imageUrl, id)
         return race
       } catch (err: unknown) {
         if (err instanceof StorageUnavailableError) {
@@ -166,7 +171,7 @@ export async function raceRoutes(app: FastifyInstance) {
       if (!existing) return notFound(reply)
       const race = await worldbuildingService.clearRaceImage(id, user.id)
       if (!race) return notFound(reply)
-      await removeStoredFile(existing.imageUrl)
+      await removeStoredImage(existing.imageUrl, id)
       return race
     },
   })
@@ -198,7 +203,7 @@ export async function raceRoutes(app: FastifyInstance) {
           name: sanitizePdfName(file.filename || 'adjunto.pdf'),
         })
         if (!race) return notFound(reply)
-        if (existing.pdfUrl) await removeStoredFile(existing.pdfUrl)
+        if (existing.pdfUrl) await removeStoredPdf(existing.pdfUrl, id)
         return race
       } catch (err: unknown) {
         if (err instanceof StorageUnavailableError) {
@@ -228,7 +233,7 @@ export async function raceRoutes(app: FastifyInstance) {
       if (!existing) return notFound(reply)
       const race = await worldbuildingService.clearRacePdf(id, user.id)
       if (!race) return notFound(reply)
-      await removeStoredFile(existing.pdfUrl)
+      await removeStoredPdf(existing.pdfUrl, id)
       return race
     },
   })
@@ -246,8 +251,8 @@ export async function raceRoutes(app: FastifyInstance) {
       const { id } = request.params as { id: string }
       const removed = await worldbuildingService.removeRace(id, user.id)
       if (!removed) return notFound(reply)
-      await removeStoredFile(removed.imageUrl)
-      await removeStoredFile(removed.pdfUrl)
+      await removeStoredImage(removed.imageUrl, id)
+      await removeStoredPdf(removed.pdfUrl, id)
       return reply.code(204).send()
     },
   })

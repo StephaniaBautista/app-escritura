@@ -47,16 +47,26 @@ import {
   MAX_LORE_PDF_BYTES,
 } from '../storage-service.js'
 
+const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00])
+const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46])
+const gif = Buffer.from('GIF89a\x00\x00\x00\x00', 'latin1')
+const webp = Buffer.from('RIFF\x00\x00\x00\x00WEBP', 'latin1')
+
 describe('validateImage', () => {
-  it('acepta jpeg, png, webp y gif', () => {
-    expect(validateImage(Buffer.alloc(10), 'image/jpeg')).toBe('jpg')
-    expect(validateImage(Buffer.alloc(10), 'image/png')).toBe('png')
-    expect(validateImage(Buffer.alloc(10), 'image/webp')).toBe('webp')
-    expect(validateImage(Buffer.alloc(10), 'image/gif')).toBe('gif')
+  it('acepta jpeg, png, webp y gif con cabecera válida', () => {
+    expect(validateImage(jpeg, 'image/jpeg')).toBe('jpg')
+    expect(validateImage(png, 'image/png')).toBe('png')
+    expect(validateImage(webp, 'image/webp')).toBe('webp')
+    expect(validateImage(gif, 'image/gif')).toBe('gif')
   })
 
   it('rechaza mime no permitido', () => {
-    expect(() => validateImage(Buffer.alloc(10), 'image/svg+xml')).toThrow('no permitido')
+    expect(() => validateImage(png, 'image/svg+xml')).toThrow('no permitido')
+  })
+
+  it('rechaza contenido que no coincide con el mime declarado', () => {
+    expect(() => validateImage(Buffer.from('<html><script>alert(1)</script></html>'), 'image/png')).toThrow('no coincide')
+    expect(() => validateImage(jpeg, 'image/png')).toThrow('no coincide')
   })
 
   it('rechaza imágenes de más de 3 MB', () => {
@@ -69,6 +79,10 @@ describe('validateImage', () => {
 })
 
 describe('extractPathFromPublicUrl', () => {
+  beforeEach(() => {
+    process.env.SUPABASE_URL = 'https://x.supabase.co'
+  })
+
   it('extrae la ruta tras el bucket', () => {
     expect(extractPathFromPublicUrl('https://x.supabase.co/storage/v1/object/public/character-images/char-1-123.png')).toBe('char-1-123.png')
   })
@@ -79,6 +93,10 @@ describe('extractPathFromPublicUrl', () => {
 
   it('devuelve null ante una url inválida', () => {
     expect(extractPathFromPublicUrl('not a url')).toBeNull()
+  })
+
+  it('rechaza hosts que no son el Supabase configurado', () => {
+    expect(extractStorageRef('https://evil.example/storage/v1/object/public/character-images/char-1-1.png')).toBeNull()
   })
 
   it('reconoce el blob de razas', () => {
@@ -98,7 +116,7 @@ describe('storageService', () => {
     it('lanza StorageUnavailableError si no hay configuración', async () => {
       supabaseMock.getSupabaseAdmin.mockReturnValue(null)
 
-      await expect(storageService.uploadCharacterImage('char-1', Buffer.from('x'), 'image/png')).rejects.toBeInstanceOf(StorageUnavailableError)
+      await expect(storageService.uploadCharacterImage('char-1', png, 'image/png')).rejects.toBeInstanceOf(StorageUnavailableError)
     })
 
     it('sube con el path y devuelve la URL pública', async () => {
@@ -106,11 +124,11 @@ describe('storageService', () => {
       supabaseMock.__upload.mockResolvedValue({ error: null })
       vi.spyOn(Date, 'now').mockReturnValue(1234)
 
-      const url = await storageService.uploadCharacterImage('char-1', Buffer.from('img'), 'image/png')
+      const url = await storageService.uploadCharacterImage('char-1', png, 'image/png')
 
       expect(supabaseMock.__upload).toHaveBeenCalledWith(
         'char-1-1234.png',
-        Buffer.from('img'),
+        png,
         expect.objectContaining({ contentType: 'image/png', upsert: false }),
       )
       expect(url).toContain('/character-images/char-1-1234.png')
@@ -120,7 +138,7 @@ describe('storageService', () => {
       supabaseMock.getSupabaseAdmin.mockReturnValue(supabaseMock)
       supabaseMock.__upload.mockResolvedValue({ error: new Error('storage full') })
 
-      await expect(storageService.uploadCharacterImage('char-1', Buffer.from('x'), 'image/png')).rejects.toThrow('storage full')
+      await expect(storageService.uploadCharacterImage('char-1', png, 'image/png')).rejects.toThrow('storage full')
     })
   })
 
@@ -129,11 +147,11 @@ describe('storageService', () => {
       supabaseMock.getSupabaseAdmin.mockReturnValue(supabaseMock)
       supabaseMock.__upload.mockResolvedValue({ error: null })
 
-      const url = await storageService.uploadCharacterBackgroundImage('char-1', Buffer.from('img'), 'image/png')
+      const url = await storageService.uploadCharacterBackgroundImage('char-1', png, 'image/png')
 
       expect(supabaseMock.__upload).toHaveBeenCalledWith(
         expect.stringMatching(/^background\/char-1\/.+\.png$/),
-        Buffer.from('img'),
+        png,
         expect.objectContaining({ contentType: 'image/png', upsert: false }),
       )
       expect(url).toContain('/character-images/background/char-1/')
@@ -145,7 +163,7 @@ describe('storageService', () => {
       supabaseMock.getSupabaseAdmin.mockReturnValue(supabaseMock)
       supabaseMock.__remove.mockResolvedValue({ error: null })
 
-      const ok = await storageService.deleteCharacterImage('https://x.supabase.co/storage/v1/object/public/character-images/char-1-1.png')
+      const ok = await storageService.deleteCharacterImage('https://x.supabase.co/storage/v1/object/public/character-images/char-1-1.png', 'char-1')
 
       expect(supabaseMock.__remove).toHaveBeenCalledWith(['char-1-1.png'])
       expect(ok).toBe(true)
@@ -154,7 +172,7 @@ describe('storageService', () => {
     it('devuelve false sin config', async () => {
       supabaseMock.getSupabaseAdmin.mockReturnValue(null)
 
-      const ok = await storageService.deleteCharacterImage('https://x.supabase.co/storage/v1/object/public/character-images/char-1-1.png')
+      const ok = await storageService.deleteCharacterImage('https://x.supabase.co/storage/v1/object/public/character-images/char-1-1.png', 'char-1')
 
       expect(ok).toBe(false)
     })
@@ -199,7 +217,7 @@ describe('storageService', () => {
       supabaseMock.getSupabaseAdmin.mockReturnValue(supabaseMock)
       supabaseMock.__upload.mockResolvedValue({ error: null })
 
-      const url = await storageService.uploadRaceImage('race-1', Buffer.from('img'), 'image/png')
+      const url = await storageService.uploadRaceImage('race-1', png, 'image/png')
 
       expect(supabaseMock.storage.from).toHaveBeenCalledWith('race-images')
       expect(url).toContain('/race-images/races/race-1/')
@@ -212,7 +230,7 @@ describe('storageService', () => {
         .mockResolvedValueOnce({ error: null })
       supabaseMock.__createBucket.mockResolvedValue({ error: null })
 
-      const url = await storageService.uploadRaceImage('race-1', Buffer.from('img'), 'image/png')
+      const url = await storageService.uploadRaceImage('race-1', png, 'image/png')
 
       expect(supabaseMock.__createBucket).toHaveBeenCalledWith(
         'race-images',
@@ -227,7 +245,7 @@ describe('storageService', () => {
       supabaseMock.getSupabaseAdmin.mockReturnValue(supabaseMock)
       supabaseMock.__upload.mockResolvedValue({ error: null })
 
-      const url = await storageService.uploadCreatureImage('c-1', Buffer.from('img'), 'image/png')
+      const url = await storageService.uploadCreatureImage('c-1', png, 'image/png')
 
       expect(supabaseMock.storage.from).toHaveBeenCalledWith('creature-images')
       expect(url).toContain('/creature-images/creatures/c-1/')

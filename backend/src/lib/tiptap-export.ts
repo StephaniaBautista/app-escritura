@@ -45,7 +45,7 @@ function inlineMd(node: JsonNode): string {
       if (marks.has('strike')) out = `~~${out}~~`
     }
     const href = linkHref(node)
-    if (href) out = `[${out}](${href})`
+    if (href && /^https?:\/\//i.test(href)) out = `[${out}](${href})`
     return out
   }
   if (node.type === 'hardBreak') return '\n'
@@ -95,7 +95,7 @@ function blocksMd(node: JsonNode, depth = 0): string[] {
 }
 
 export function tiptapToMarkdown(content: unknown, title?: string): string {
-  const titleBlock = title ? [`# ${title}`, ''] : []
+  const titleBlock = title ? [`# ${escapeMd(title)}`, ''] : []
   const body = isNode(content) ? blocksMd(content) : []
   return `${[...titleBlock, ...body].join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`
 }

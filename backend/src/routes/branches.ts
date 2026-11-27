@@ -33,7 +33,9 @@ export async function branchRoutes(app: FastifyInstance) {
     const user = await getSessionUser(request)
     if (!user) return reply.status(401).send({ error: { code: 'UNAUTHORIZED', message: 'No autenticado' } })
     const { documentId } = request.params as { documentId: string }
-    return branchService.getGraph(documentId, user.id)
+    const graph = await branchService.getGraph(documentId, user.id)
+    if (!graph) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Documento no encontrado' } })
+    return graph
   })
 
   app.get('/branches/:branchId', async (request, reply) => {

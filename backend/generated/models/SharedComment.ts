@@ -37,6 +37,7 @@ export type SharedCommentSumAggregateOutputType = {
 export type SharedCommentMinAggregateOutputType = {
   id: string | null
   sharedLinkId: string | null
+  pageId: string | null
   blockIndex: number | null
   quote: string | null
   body: string | null
@@ -49,6 +50,7 @@ export type SharedCommentMinAggregateOutputType = {
 export type SharedCommentMaxAggregateOutputType = {
   id: string | null
   sharedLinkId: string | null
+  pageId: string | null
   blockIndex: number | null
   quote: string | null
   body: string | null
@@ -61,6 +63,7 @@ export type SharedCommentMaxAggregateOutputType = {
 export type SharedCommentCountAggregateOutputType = {
   id: number
   sharedLinkId: number
+  pageId: number
   blockIndex: number
   quote: number
   body: number
@@ -83,6 +86,7 @@ export type SharedCommentSumAggregateInputType = {
 export type SharedCommentMinAggregateInputType = {
   id?: true
   sharedLinkId?: true
+  pageId?: true
   blockIndex?: true
   quote?: true
   body?: true
@@ -95,6 +99,7 @@ export type SharedCommentMinAggregateInputType = {
 export type SharedCommentMaxAggregateInputType = {
   id?: true
   sharedLinkId?: true
+  pageId?: true
   blockIndex?: true
   quote?: true
   body?: true
@@ -107,6 +112,7 @@ export type SharedCommentMaxAggregateInputType = {
 export type SharedCommentCountAggregateInputType = {
   id?: true
   sharedLinkId?: true
+  pageId?: true
   blockIndex?: true
   quote?: true
   body?: true
@@ -206,6 +212,7 @@ export type SharedCommentGroupByArgs<ExtArgs extends runtime.Types.Extensions.In
 export type SharedCommentGroupByOutputType = {
   id: string
   sharedLinkId: string
+  pageId: string | null
   blockIndex: number
   quote: string
   body: string
@@ -241,6 +248,7 @@ export type SharedCommentWhereInput = {
   NOT?: Prisma.SharedCommentWhereInput | Prisma.SharedCommentWhereInput[]
   id?: Prisma.StringFilter<"SharedComment"> | string
   sharedLinkId?: Prisma.StringFilter<"SharedComment"> | string
+  pageId?: Prisma.StringNullableFilter<"SharedComment"> | string | null
   blockIndex?: Prisma.IntFilter<"SharedComment"> | number
   quote?: Prisma.StringFilter<"SharedComment"> | string
   body?: Prisma.StringFilter<"SharedComment"> | string
@@ -255,6 +263,7 @@ export type SharedCommentWhereInput = {
 export type SharedCommentOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   sharedLinkId?: Prisma.SortOrder
+  pageId?: Prisma.SortOrderInput | Prisma.SortOrder
   blockIndex?: Prisma.SortOrder
   quote?: Prisma.SortOrder
   body?: Prisma.SortOrder
@@ -272,6 +281,7 @@ export type SharedCommentWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.SharedCommentWhereInput[]
   NOT?: Prisma.SharedCommentWhereInput | Prisma.SharedCommentWhereInput[]
   sharedLinkId?: Prisma.StringFilter<"SharedComment"> | string
+  pageId?: Prisma.StringNullableFilter<"SharedComment"> | string | null
   blockIndex?: Prisma.IntFilter<"SharedComment"> | number
   quote?: Prisma.StringFilter<"SharedComment"> | string
   body?: Prisma.StringFilter<"SharedComment"> | string
@@ -286,6 +296,7 @@ export type SharedCommentWhereUniqueInput = Prisma.AtLeast<{
 export type SharedCommentOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   sharedLinkId?: Prisma.SortOrder
+  pageId?: Prisma.SortOrderInput | Prisma.SortOrder
   blockIndex?: Prisma.SortOrder
   quote?: Prisma.SortOrder
   body?: Prisma.SortOrder
@@ -306,6 +317,7 @@ export type SharedCommentScalarWhereWithAggregatesInput = {
   NOT?: Prisma.SharedCommentScalarWhereWithAggregatesInput | Prisma.SharedCommentScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"SharedComment"> | string
   sharedLinkId?: Prisma.StringWithAggregatesFilter<"SharedComment"> | string
+  pageId?: Prisma.StringNullableWithAggregatesFilter<"SharedComment"> | string | null
   blockIndex?: Prisma.IntWithAggregatesFilter<"SharedComment"> | number
   quote?: Prisma.StringWithAggregatesFilter<"SharedComment"> | string
   body?: Prisma.StringWithAggregatesFilter<"SharedComment"> | string
@@ -317,6 +329,7 @@ export type SharedCommentScalarWhereWithAggregatesInput = {
 
 export type SharedCommentCreateInput = {
   id?: string
+  pageId?: string | null
   blockIndex: number
   quote?: string
   body: string
@@ -330,6 +343,7 @@ export type SharedCommentCreateInput = {
 export type SharedCommentUncheckedCreateInput = {
   id?: string
   sharedLinkId: string
+  pageId?: string | null
   blockIndex: number
   quote?: string
   body: string
@@ -341,6 +355,7 @@ export type SharedCommentUncheckedCreateInput = {
 
 export type SharedCommentUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  pageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   blockIndex?: Prisma.IntFieldUpdateOperationsInput | number
   quote?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
@@ -354,6 +369,7 @@ export type SharedCommentUpdateInput = {
 export type SharedCommentUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   sharedLinkId?: Prisma.StringFieldUpdateOperationsInput | string
+  pageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   blockIndex?: Prisma.IntFieldUpdateOperationsInput | number
   quote?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
@@ -366,6 +382,7 @@ export type SharedCommentUncheckedUpdateInput = {
 export type SharedCommentCreateManyInput = {
   id?: string
   sharedLinkId: string
+  pageId?: string | null
   blockIndex: number
   quote?: string
   body: string
@@ -377,6 +394,7 @@ export type SharedCommentCreateManyInput = {
 
 export type SharedCommentUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  pageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   blockIndex?: Prisma.IntFieldUpdateOperationsInput | number
   quote?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
@@ -388,6 +406,7 @@ export type SharedCommentUpdateManyMutationInput = {
 export type SharedCommentUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   sharedLinkId?: Prisma.StringFieldUpdateOperationsInput | string
+  pageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   blockIndex?: Prisma.IntFieldUpdateOperationsInput | number
   quote?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
@@ -410,6 +429,7 @@ export type SharedCommentOrderByRelationAggregateInput = {
 export type SharedCommentCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   sharedLinkId?: Prisma.SortOrder
+  pageId?: Prisma.SortOrder
   blockIndex?: Prisma.SortOrder
   quote?: Prisma.SortOrder
   body?: Prisma.SortOrder
@@ -426,6 +446,7 @@ export type SharedCommentAvgOrderByAggregateInput = {
 export type SharedCommentMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   sharedLinkId?: Prisma.SortOrder
+  pageId?: Prisma.SortOrder
   blockIndex?: Prisma.SortOrder
   quote?: Prisma.SortOrder
   body?: Prisma.SortOrder
@@ -438,6 +459,7 @@ export type SharedCommentMaxOrderByAggregateInput = {
 export type SharedCommentMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   sharedLinkId?: Prisma.SortOrder
+  pageId?: Prisma.SortOrder
   blockIndex?: Prisma.SortOrder
   quote?: Prisma.SortOrder
   body?: Prisma.SortOrder
@@ -537,6 +559,7 @@ export type SharedCommentUncheckedUpdateManyWithoutSharedLinkNestedInput = {
 
 export type SharedCommentCreateWithoutUserInput = {
   id?: string
+  pageId?: string | null
   blockIndex: number
   quote?: string
   body: string
@@ -549,6 +572,7 @@ export type SharedCommentCreateWithoutUserInput = {
 export type SharedCommentUncheckedCreateWithoutUserInput = {
   id?: string
   sharedLinkId: string
+  pageId?: string | null
   blockIndex: number
   quote?: string
   body: string
@@ -589,6 +613,7 @@ export type SharedCommentScalarWhereInput = {
   NOT?: Prisma.SharedCommentScalarWhereInput | Prisma.SharedCommentScalarWhereInput[]
   id?: Prisma.StringFilter<"SharedComment"> | string
   sharedLinkId?: Prisma.StringFilter<"SharedComment"> | string
+  pageId?: Prisma.StringNullableFilter<"SharedComment"> | string | null
   blockIndex?: Prisma.IntFilter<"SharedComment"> | number
   quote?: Prisma.StringFilter<"SharedComment"> | string
   body?: Prisma.StringFilter<"SharedComment"> | string
@@ -600,6 +625,7 @@ export type SharedCommentScalarWhereInput = {
 
 export type SharedCommentCreateWithoutSharedLinkInput = {
   id?: string
+  pageId?: string | null
   blockIndex: number
   quote?: string
   body: string
@@ -611,6 +637,7 @@ export type SharedCommentCreateWithoutSharedLinkInput = {
 
 export type SharedCommentUncheckedCreateWithoutSharedLinkInput = {
   id?: string
+  pageId?: string | null
   blockIndex: number
   quote?: string
   body: string
@@ -649,6 +676,7 @@ export type SharedCommentUpdateManyWithWhereWithoutSharedLinkInput = {
 export type SharedCommentCreateManyUserInput = {
   id?: string
   sharedLinkId: string
+  pageId?: string | null
   blockIndex: number
   quote?: string
   body: string
@@ -659,6 +687,7 @@ export type SharedCommentCreateManyUserInput = {
 
 export type SharedCommentUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  pageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   blockIndex?: Prisma.IntFieldUpdateOperationsInput | number
   quote?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
@@ -671,6 +700,7 @@ export type SharedCommentUpdateWithoutUserInput = {
 export type SharedCommentUncheckedUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   sharedLinkId?: Prisma.StringFieldUpdateOperationsInput | string
+  pageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   blockIndex?: Prisma.IntFieldUpdateOperationsInput | number
   quote?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
@@ -682,6 +712,7 @@ export type SharedCommentUncheckedUpdateWithoutUserInput = {
 export type SharedCommentUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   sharedLinkId?: Prisma.StringFieldUpdateOperationsInput | string
+  pageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   blockIndex?: Prisma.IntFieldUpdateOperationsInput | number
   quote?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
@@ -692,6 +723,7 @@ export type SharedCommentUncheckedUpdateManyWithoutUserInput = {
 
 export type SharedCommentCreateManySharedLinkInput = {
   id?: string
+  pageId?: string | null
   blockIndex: number
   quote?: string
   body: string
@@ -703,6 +735,7 @@ export type SharedCommentCreateManySharedLinkInput = {
 
 export type SharedCommentUpdateWithoutSharedLinkInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  pageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   blockIndex?: Prisma.IntFieldUpdateOperationsInput | number
   quote?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
@@ -714,6 +747,7 @@ export type SharedCommentUpdateWithoutSharedLinkInput = {
 
 export type SharedCommentUncheckedUpdateWithoutSharedLinkInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  pageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   blockIndex?: Prisma.IntFieldUpdateOperationsInput | number
   quote?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
@@ -725,6 +759,7 @@ export type SharedCommentUncheckedUpdateWithoutSharedLinkInput = {
 
 export type SharedCommentUncheckedUpdateManyWithoutSharedLinkInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  pageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   blockIndex?: Prisma.IntFieldUpdateOperationsInput | number
   quote?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
@@ -739,6 +774,7 @@ export type SharedCommentUncheckedUpdateManyWithoutSharedLinkInput = {
 export type SharedCommentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   sharedLinkId?: boolean
+  pageId?: boolean
   blockIndex?: boolean
   quote?: boolean
   body?: boolean
@@ -753,6 +789,7 @@ export type SharedCommentSelect<ExtArgs extends runtime.Types.Extensions.Interna
 export type SharedCommentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   sharedLinkId?: boolean
+  pageId?: boolean
   blockIndex?: boolean
   quote?: boolean
   body?: boolean
@@ -767,6 +804,7 @@ export type SharedCommentSelectCreateManyAndReturn<ExtArgs extends runtime.Types
 export type SharedCommentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   sharedLinkId?: boolean
+  pageId?: boolean
   blockIndex?: boolean
   quote?: boolean
   body?: boolean
@@ -781,6 +819,7 @@ export type SharedCommentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
 export type SharedCommentSelectScalar = {
   id?: boolean
   sharedLinkId?: boolean
+  pageId?: boolean
   blockIndex?: boolean
   quote?: boolean
   body?: boolean
@@ -790,7 +829,7 @@ export type SharedCommentSelectScalar = {
   createdAt?: boolean
 }
 
-export type SharedCommentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "sharedLinkId" | "blockIndex" | "quote" | "body" | "authorName" | "userId" | "resolvedAt" | "createdAt", ExtArgs["result"]["sharedComment"]>
+export type SharedCommentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "sharedLinkId" | "pageId" | "blockIndex" | "quote" | "body" | "authorName" | "userId" | "resolvedAt" | "createdAt", ExtArgs["result"]["sharedComment"]>
 export type SharedCommentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   sharedLink?: boolean | Prisma.SharedLinkDefaultArgs<ExtArgs>
   user?: boolean | Prisma.SharedComment$userArgs<ExtArgs>
@@ -813,6 +852,7 @@ export type $SharedCommentPayload<ExtArgs extends runtime.Types.Extensions.Inter
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     sharedLinkId: string
+    pageId: string | null
     blockIndex: number
     quote: string
     body: string
@@ -1247,6 +1287,7 @@ export interface Prisma__SharedCommentClient<T, Null = never, ExtArgs extends ru
 export interface SharedCommentFieldRefs {
   readonly id: Prisma.FieldRef<"SharedComment", 'String'>
   readonly sharedLinkId: Prisma.FieldRef<"SharedComment", 'String'>
+  readonly pageId: Prisma.FieldRef<"SharedComment", 'String'>
   readonly blockIndex: Prisma.FieldRef<"SharedComment", 'Int'>
   readonly quote: Prisma.FieldRef<"SharedComment", 'String'>
   readonly body: Prisma.FieldRef<"SharedComment", 'String'>

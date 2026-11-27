@@ -106,15 +106,34 @@ describe('versionService', () => {
     expect(prismaMock.documentVersion.create).not.toHaveBeenCalled()
   })
 
-  it('create: devuelve null si se alcanza el límite de versiones para tier FREE', async () => {
+  it('create: al llegar al límite del tier FREE poda las más antiguas (FIFO)', async () => {
     prismaMock.document.findFirst.mockResolvedValue(docRow)
     prismaMock.branch.findFirst.mockResolvedValue(branchRow)
-    prismaMock.documentVersion.count.mockResolvedValue(20)
+    prismaMock.documentVersion.findFirst.mockResolvedValue(versionRow(20))
+    prismaMock.documentVersion.create.mockResolvedValue(versionRow(21))
+    prismaMock.documentVersion.count.mockResolvedValue(21)
+    prismaMock.documentVersion.findMany.mockResolvedValue([{ id: 'ver-21' }, { id: 'ver-20' }])
+    prismaMock.documentVersion.deleteMany.mockResolvedValue({ count: 1 })
 
     const created = await versionService.create('doc-1', 'user-1', Tier.FREE)
 
-    expect(created).toBeNull()
-    expect(prismaMock.documentVersion.create).not.toHaveBeenCalled()
+    expect(prismaMock.documentVersion.create).toHaveBeenCalled()
+    expect(prismaMock.documentVersion.deleteMany).toHaveBeenCalledWith({
+      where: { branchId: 'branch-main', id: { notIn: ['ver-21', 'ver-20'] } },
+    })
+    expect(created).toEqual(versionRow(21))
+  })
+
+  it('create: no poda nada mientras no se alcance el límite', async () => {
+    prismaMock.document.findFirst.mockResolvedValue(docRow)
+    prismaMock.branch.findFirst.mockResolvedValue(branchRow)
+    prismaMock.documentVersion.findFirst.mockResolvedValue(versionRow(3))
+    prismaMock.documentVersion.create.mockResolvedValue(versionRow(4))
+    prismaMock.documentVersion.count.mockResolvedValue(4)
+
+    await versionService.create('doc-1', 'user-1', Tier.FREE)
+
+    expect(prismaMock.documentVersion.deleteMany).not.toHaveBeenCalled()
   })
 
   it('create: permite crear versiones ilimitadas para tier PRO', async () => {

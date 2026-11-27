@@ -4,7 +4,7 @@ import { useSettingsStore } from '@/stores/settings-store'
 import { isTrainingPreset, isAiPreset, AI_PRESETS, type AiPresetId } from '@/lib/ai-presets'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { TrainingMuteCheckbox } from '@/components/ai/TrainingMuteCheckbox'
-import { SettingsSwitch } from '../SettingsSwitch'
+import { Switch } from '@/components/ui/Switch'
 import type { AiModeStatus, AiToolPresets } from '@/types/settings'
 
 const TOOLS: (keyof AiToolPresets)[] = ['review', 'wizard', 'timeline', 'characters']
@@ -72,7 +72,7 @@ export function AiSettingsSection() {
             <h3>{t('settings.ai.reviewDefault')}</h3>
             <p>{t('settings.ai.reviewDefaultDesc')}</p>
           </div>
-          <SettingsSwitch
+          <Switch
             checked={reviewOn}
             disabled={busy}
             label={t('settings.ai.reviewDefault')}

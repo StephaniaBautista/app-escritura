@@ -4,6 +4,7 @@ import { prisma } from './prisma.js'
 import { sendEmail } from './email.js'
 
 const baseURL = process.env.BETTER_AUTH_URL || 'http://localhost:3001'
+const isProduction = process.env.NODE_ENV === 'production'
 const googleClientId = process.env.GOOGLE_CLIENT_ID
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET
 const socialProviders = googleClientId && googleClientSecret && googleClientId !== 'your-google-client-id'
@@ -17,7 +18,8 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: process.env.NODE_ENV === 'production',
+    requireEmailVerification: isProduction,
+    revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
       await sendEmail({
         to: user.email,
@@ -25,7 +27,7 @@ export const auth = betterAuth({
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h2 style="color: #b44a2d;">Recupera tu contraseña</h2>
-            <p>Hola ${user.name || 'escritor'},</p>
+            <p>Hola ${escapeHtml(user.name || 'escritor')},</p>
             <p>Recibimos una solicitud para restablecer tu contraseña.</p>
             <p>Haz clic en el siguiente botón para crear una nueva contraseña:</p>
             <a href="${url}" style="display: inline-block; background: #b44a2d; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; margin: 16px 0;">
@@ -52,25 +54,35 @@ export const auth = betterAuth({
   },
   ...(socialProviders && { socialProviders }),
   session: {
-    expiresIn: 60 * 60 * 24 * 365, // 1 year (effectively indefinite)
-    updateAge: 60 * 60 * 24, // 1 day
+    expiresIn: 60 * 60 * 24 * 30,
+    updateAge: 60 * 60 * 24,
     cookieCache: {
-      enabled: true, // session signed in cookie: no DB validation per request
-      maxAge: 60 * 60 * 24, // 1 day
+      enabled: false,
     },
   },
   advanced: {
-    useSecureCookies: process.env.NODE_ENV === 'production',
+    useSecureCookies: isProduction,
     crossSubDomainCookies: {
       enabled: false,
     },
   },
-  trustedOrigins: [
-    'http://localhost:5173',
-    'http://localhost:5175',
-    'http://localhost:3001',
-    process.env.FRONTEND_URL || 'https://app-escritura.vercel.app',
-  ],
+  trustedOrigins: isProduction
+    ? [process.env.FRONTEND_URL || 'https://app-escritura.vercel.app']
+    : [
+        'http://localhost:5173',
+        'http://localhost:5175',
+        'http://localhost:3001',
+        process.env.FRONTEND_URL || 'https://app-escritura.vercel.app',
+      ],
 })
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
 
 export type Session = typeof auth.$Infer.Session

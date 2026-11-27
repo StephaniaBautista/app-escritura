@@ -5,7 +5,6 @@ import type { AiAnalysis, AiAnalysisInput, AiAnalysisKind } from '@/types/ai'
 
 const analysisPermissions = {
   suggestions: 'suggestions',
-  'character-suggestions': 'characters',
   'subplot-suggestions': 'chat',
   'structure-suggestions': 'chat',
 } as const

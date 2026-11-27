@@ -25,12 +25,11 @@ export interface AiMessageInput {
 export interface AiSuggestionInput {
   documentId?: string
   draftContent?: string
-  characterId?: string
   subplotId?: string
   provider?: AiProvider
   locale?: AiLocale
 }
-export type AiSuggestionKind = 'inconsistency' | 'plot_hole' | 'character_completion' | 'subplot' | 'chapter_order'
+export type AiSuggestionKind = 'inconsistency' | 'plot_hole' | 'subplot' | 'chapter_order'
 export type ColumnPhase = 'beginning' | 'development' | 'climax' | 'ending'
 export interface AiSuggestion {
   id: string
@@ -38,9 +37,6 @@ export interface AiSuggestion {
   title: string
   description: string
   sourceIds: string[]
-  characterId?: string
-  field?: string
-  value?: string
   documentId?: string
   quote?: string
   relation?: 'intertwined' | 'complementary' | 'residual'
@@ -51,8 +47,7 @@ export const AI_VALIDATION_ISSUES = [
   'shape', 'expected_object', 'expected_string', 'empty_string', 'text_too_long', 'invalid_json',
   'expected_array', 'array_too_long', 'unexpected_fields', 'empty_response', 'unsupported_kind',
   'missing_source', 'unknown_source', 'discontinuous_quote', 'quote_mismatch', 'requested_document_mismatch',
-  'unsupported_field', 'missing_scope', 'literal_value_mismatch', 'unsupported_relation',
-  'unsupported_phase', 'unknown_chapter',
+  'unsupported_relation', 'unsupported_phase', 'unknown_chapter',
 ] as const
 export type AiValidationIssue = typeof AI_VALIDATION_ISSUES[number]
 

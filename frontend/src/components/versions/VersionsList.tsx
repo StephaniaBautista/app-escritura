@@ -16,7 +16,6 @@ export function VersionsList({ documentId }: VersionsListProps) {
   const { versions, versionsLoading, createVersion, getVersion, restoreVersion, deleteVersion } = useDocumentStore()
   const [restoreTarget, setRestoreTarget] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
-
   return (
     <div>
       <div className="flex justify-between items-center mb-4">
@@ -82,6 +81,10 @@ export function VersionsList({ documentId }: VersionsListProps) {
         }}
         onCancel={() => setDeleteTarget(null)}
       />
+
+      <p className="text-xs mt-3" style={{ color: 'var(--color-ink-faint)' }}>
+        {t('versions.autoHint')}
+      </p>
     </div>
   )
 }

@@ -1,0 +1,33 @@
+/* Hallmark · component: editor-comments · genre: editorial · theme: paper-notebook (project tokens)
+ * states: focused · fading
+ */
+
+.editor-comment-focus {
+  border-radius: 3px;
+  animation: editor-comment-focus-fade 6s ease-out forwards;
+}
+
+@keyframes editor-comment-focus-fade {
+  0% {
+    background-color: color-mix(in srgb, var(--color-accent-light) 95%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+
+  55% {
+    background-color: color-mix(in srgb, var(--color-accent-light) 55%, transparent);
+    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-accent) 55%, transparent);
+  }
+
+  100% {
+    background-color: transparent;
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-comment-focus {
+    animation: none;
+    background-color: color-mix(in srgb, var(--color-accent-light) 85%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+}

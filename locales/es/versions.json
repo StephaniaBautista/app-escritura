@@ -15,5 +15,6 @@
   "versionNum": "Versión {{version}}",
   "noContent": "Sin contenido",
   "selectHint": "Elige un documento para ver sus versiones",
-  "noDocuments": "Crea un documento para poder crear versiones"
+  "noDocuments": "Crea un documento para poder crear versiones",
+  "autoHint": "Las versiones automáticas se crean según Configuración → Versionado automático. Al llegar al límite de tu plan, se eliminan las más antiguas."
 }

@@ -34,6 +34,7 @@ const commentBodySchema = {
   required: ['body'],
   additionalProperties: false,
   properties: {
+    pageId: { type: ['string', 'null'], maxLength: 64 },
     blockIndex: { type: 'integer', minimum: 0, maximum: 100000 },
     quote: { type: 'string', maxLength: QUOTE_MAX_LEN },
     body: { type: 'string', minLength: 1, maxLength: COMMENT_MAX_LEN },
@@ -111,6 +112,36 @@ export async function sharingRoutes(app: FastifyInstance) {
     },
   })
 
+  app.patch('/documents/:id/share', {
+    schema: {
+      description: 'Update the options of the active public link without rotating its token (owner only)',
+      tags: ['Sharing'],
+      security: auth,
+      params: paramsDocumentSchema,
+      body: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          includeChildren: { type: 'boolean' },
+          allowComments: { type: 'boolean' },
+        },
+      },
+    },
+    handler: async (request, reply) => {
+      const user = await getSessionUser(request)
+      if (!user) return reply.code(401).send({ error: { code: 'UNAUTHORIZED', message: 'No autenticado' } })
+      const { id } = request.params as { id: string }
+      const body = (request.body ?? {}) as { includeChildren?: boolean; allowComments?: boolean }
+      try {
+        const link = await sharingService.updateLink(id, user.id, body)
+        if (!link) return reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Documento no encontrado' } })
+        return link
+      } catch (error) {
+        return sendError(reply, error)
+      }
+    },
+  })
+
   app.get('/shared/:token', {
     schema: {
       description: 'Read a shared document by token (public, no account needed)',
@@ -119,8 +150,9 @@ export async function sharingRoutes(app: FastifyInstance) {
     },
     handler: async (request, reply) => {
       const { token } = request.params as { token: string }
+      const user = await getSessionUser(request)
       try {
-        return await sharingService.readShared(token)
+        return await sharingService.readShared(token, user?.id ?? null)
       } catch (error) {
         return sendError(reply, error)
       }
@@ -135,8 +167,9 @@ export async function sharingRoutes(app: FastifyInstance) {
     },
     handler: async (request, reply) => {
       const { token } = request.params as { token: string }
+      const user = await getSessionUser(request)
       try {
-        return await sharingService.listComments(token)
+        return await sharingService.listComments(token, user?.id ?? null)
       } catch (error) {
         return sendError(reply, error)
       }
@@ -146,14 +179,14 @@ export async function sharingRoutes(app: FastifyInstance) {
   app.post('/shared/:token/comments', {
     config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
     schema: {
-      description: 'Add an inline comment to a shared document (public; anonymous without account)',
+      description: 'Add an inline comment to a page of a shared document (public; anonymous without account)',
       tags: ['Sharing'],
       params: paramsTokenSchema,
       body: commentBodySchema,
     },
     handler: async (request, reply) => {
       const { token } = request.params as { token: string }
-      const body = request.body as { blockIndex: number; quote?: string; body: string; authorName?: string }
+      const body = request.body as { pageId?: string | null; blockIndex: number; quote?: string; body: string; authorName?: string }
       const user = await getSessionUser(request)
       try {
         const comment = await sharingService.addComment(
@@ -234,6 +267,19 @@ export async function sharingRoutes(app: FastifyInstance) {
       } catch (error) {
         return sendError(reply, error)
       }
+    },
+  })
+
+  app.get('/shared-inbox', {
+    schema: {
+      description: 'List the comments beta readers left on the active share links of the current user',
+      tags: ['Sharing'],
+      security: auth,
+    },
+    handler: async (request, reply) => {
+      const user = await getSessionUser(request)
+      if (!user) return reply.code(401).send({ error: { code: 'UNAUTHORIZED', message: 'No autenticado' } })
+      return sharingService.listInbox(user.id)
     },
   })
 

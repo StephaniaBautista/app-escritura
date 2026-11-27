@@ -3,6 +3,10 @@ import { roleService } from './role-service.js'
 
 export type UserStatus = 'active' | 'suspended' | 'banned'
 
+export type SetRoleResult =
+  | { ok: true }
+  | { ok: false; reason: 'not-found' | 'self-target' | 'protected-admin' | 'invalid-role' | 'forbidden' }
+
 export const USER_STATUSES: UserStatus[] = ['active', 'suspended', 'banned']
 
 async function isProtectedTarget(targetId: string): Promise<boolean> {
@@ -64,6 +68,34 @@ export const userAdminService = {
     if (protectedAdmin) return { ok: false, reason: 'protected-admin' }
 
     await prisma.user.delete({ where: { id: targetId } })
+    return { ok: true }
+  },
+
+  async setRole(actorId: string, targetId: string, roleName: string): Promise<SetRoleResult> {
+    if (actorId === targetId) {
+      return { ok: false, reason: 'self-target' }
+    }
+
+    const [actor, target, role] = await Promise.all([
+      prisma.user.findUnique({ where: { id: actorId }, select: { id: true, role: true } }),
+      prisma.user.findUnique({ where: { id: targetId }, select: { id: true, role: true } }),
+      prisma.role.findUnique({ where: { name: roleName } }),
+    ])
+    if (!actor || !target) return { ok: false, reason: 'not-found' }
+    if (!role) return { ok: false, reason: 'invalid-role' }
+
+    const actorIsSuperadmin = actor.role === 'superadmin'
+    const targetPermissions = await roleService.getPermissions(target.role ?? 'user')
+    if (targetPermissions.includes('admin') && !actorIsSuperadmin) {
+      return { ok: false, reason: 'protected-admin' }
+    }
+
+    const grantsAdmin = role.name === 'superadmin' || role.permissions.includes('admin')
+    if (grantsAdmin && !actorIsSuperadmin) {
+      return { ok: false, reason: 'forbidden' }
+    }
+
+    await prisma.user.update({ where: { id: targetId }, data: { role: roleName } })
     return { ok: true }
   },
 

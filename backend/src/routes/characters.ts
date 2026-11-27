@@ -74,8 +74,8 @@ function parseImageDataUrl(dataUrl: string): { mime: string; buffer: Buffer } | 
   return { mime: match[1], buffer }
 }
 
-async function cleanupUploadedImages(urls: string[]) {
-  await Promise.all(urls.map((url) => storageService.deleteCharacterImage(url).catch(() => undefined)))
+async function cleanupUploadedImages(characterId: string, urls: string[]) {
+  await Promise.all(urls.map((url) => storageService.deleteCharacterImage(url, characterId).catch(() => undefined)))
 }
 
 export async function characterRoutes(app: FastifyInstance) {
@@ -252,7 +252,7 @@ export async function characterRoutes(app: FastifyInstance) {
     try {
       const imageUrl = await storageService.uploadCharacterImage(id, buffer, mime)
       const updated = await characterService.update(id, user.id, { imageUrl })
-      if (character.imageUrl) await storageService.deleteCharacterImage(character.imageUrl).catch(() => undefined)
+      if (character.imageUrl) await storageService.deleteCharacterImage(character.imageUrl, id).catch(() => undefined)
       return updated
     } catch (err: unknown) {
       if (err instanceof StorageUnavailableError) {
@@ -314,7 +314,7 @@ export async function characterRoutes(app: FastifyInstance) {
       for (const dataUrl of dataUrls) {
         const parsed = parseImageDataUrl(dataUrl)
         if (!parsed) {
-          await cleanupUploadedImages(uploadedUrls)
+          await cleanupUploadedImages(id, uploadedUrls)
           return reply.status(400).send({ error: { code: 'INVALID_IMAGE', message: 'dataUrl inválida' } })
         }
         validateImage(parsed.buffer, parsed.mime)
@@ -324,15 +324,15 @@ export async function characterRoutes(app: FastifyInstance) {
       const nextUrls = [...keepUrls, ...uploadedUrls]
       const updated = await characterService.update(id, user.id, { sheetBackgroundImages: nextUrls })
       if (!updated) {
-        await cleanupUploadedImages(uploadedUrls)
+        await cleanupUploadedImages(id, uploadedUrls)
         return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Personaje no encontrado' } })
       }
 
       const removedUrls = currentUrls.filter((url) => !keepUrls.includes(url))
-      await cleanupUploadedImages(removedUrls)
+      await cleanupUploadedImages(id, removedUrls)
       return updated
     } catch (err: unknown) {
-      await cleanupUploadedImages(uploadedUrls)
+      await cleanupUploadedImages(id, uploadedUrls)
       if (err instanceof StorageUnavailableError) {
         return reply.status(503).send({ error: { code: 'STORAGE_UNAVAILABLE', message: 'Supabase Storage no está configurado' } })
       }
@@ -359,7 +359,7 @@ export async function characterRoutes(app: FastifyInstance) {
     const character = await characterService.get(id, user.id)
     if (!character) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Personaje no encontrado' } })
 
-    if (character.imageUrl) await storageService.deleteCharacterImage(character.imageUrl).catch(() => undefined)
+    if (character.imageUrl) await storageService.deleteCharacterImage(character.imageUrl, id).catch(() => undefined)
     return characterService.update(id, user.id, { imageUrl: null })
   })
 
@@ -407,7 +407,7 @@ export async function characterRoutes(app: FastifyInstance) {
       const heightMapImageUrl = await storageService.uploadCharacterHeightMapImage(id, uploadBuffer, uploadMime)
       const updated = await characterService.update(id, user.id, { heightMapImageUrl })
       if (character.heightMapImageUrl) {
-        await storageService.deleteCharacterImage(character.heightMapImageUrl).catch(() => undefined)
+        await storageService.deleteCharacterImage(character.heightMapImageUrl, id).catch(() => undefined)
       }
       return updated
     } catch (err: unknown) {
@@ -438,7 +438,7 @@ export async function characterRoutes(app: FastifyInstance) {
     if (!character) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Personaje no encontrado' } })
 
     if (character.heightMapImageUrl) {
-      await storageService.deleteCharacterImage(character.heightMapImageUrl).catch(() => undefined)
+      await storageService.deleteCharacterImage(character.heightMapImageUrl, id).catch(() => undefined)
     }
     return characterService.update(id, user.id, { heightMapImageUrl: null })
   })

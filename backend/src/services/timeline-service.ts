@@ -243,7 +243,7 @@ export const timelineService = {
       },
     })
     if (data.imageUrl !== undefined && event.imageUrl && event.imageUrl !== data.imageUrl) {
-      await storageService.deleteCharacterImage(event.imageUrl).catch(() => undefined)
+      await storageService.deleteTimelineImage(event.imageUrl, event.id).catch(() => undefined)
     }
     return updated
   },
@@ -254,7 +254,7 @@ export const timelineService = {
     })
     if (!event) return false
     await prisma.timelineEvent.delete({ where: { id } })
-    if (event.imageUrl) await storageService.deleteCharacterImage(event.imageUrl).catch(() => undefined)
+    if (event.imageUrl) await storageService.deleteTimelineImage(event.imageUrl, event.id).catch(() => undefined)
     return true
   },
 }

@@ -37,9 +37,9 @@ function isErrorResult(value: unknown): value is { error: string } {
   return typeof value === 'object' && value !== null && 'error' in value && typeof (value as { error: unknown }).error === 'string'
 }
 
-async function removeStoredFile(url: string | null | undefined) {
+async function removeStoredFile(url: string | null | undefined, mapId: string) {
   if (!url) return
-  await storageService.deleteCharacterImage(url).catch(() => undefined)
+  await storageService.deleteMapBackground(url, mapId).catch(() => undefined)
 }
 
 export async function mapRoutes(app: FastifyInstance) {
@@ -132,7 +132,7 @@ export async function mapRoutes(app: FastifyInstance) {
         const backgroundUrl = await storageService.uploadMapBackground(id, parsed.buffer, parsed.mime)
         const map = await mapService.attachBackground(id, user.id, backgroundUrl)
         if (!map) return notFound(reply)
-        if (existing.backgroundUrl) await removeStoredFile(existing.backgroundUrl)
+        if (existing.backgroundUrl) await removeStoredFile(existing.backgroundUrl, id)
         return map
       } catch (err: unknown) {
         if (err instanceof StorageUnavailableError) {
@@ -162,7 +162,7 @@ export async function mapRoutes(app: FastifyInstance) {
       if (!existing) return notFound(reply)
       const map = await mapService.clearBackground(id, user.id)
       if (!map) return notFound(reply)
-      await removeStoredFile(existing.backgroundUrl)
+      await removeStoredFile(existing.backgroundUrl, id)
       return map
     },
   })
@@ -180,7 +180,7 @@ export async function mapRoutes(app: FastifyInstance) {
       const { id } = request.params as { id: string }
       const removed = await mapService.remove(id, user.id)
       if (!removed) return notFound(reply)
-      await removeStoredFile(removed.backgroundUrl)
+      await removeStoredFile(removed.backgroundUrl, id)
       return reply.code(204).send()
     },
   })

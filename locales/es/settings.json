@@ -31,7 +31,7 @@
     "title": "Inteligencia artificial",
     "description": "Elige el modo de cada herramienta. El chat del asesor sigue teniendo su propio selector.",
     "reviewDefault": "Revisión al abrir un documento",
-    "reviewDefaultDesc": "Si está apagada, el texto no se analiza hasta que la actives en el editor.",
+    "reviewDefaultDesc": "Si está apagada, la barra no aparece y el texto no se analiza hasta que la actives en el editor.",
     "mode": "Modo",
     "tools": {
       "review": "Revisión",

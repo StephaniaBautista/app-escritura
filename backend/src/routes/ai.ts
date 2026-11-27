@@ -87,7 +87,7 @@ export async function aiRoutes(app: FastifyInstance) {
     description: 'Create or complete timeline eras and events from written documents, up to 50 of each. Empty or insufficient manuscripts never call a provider. Does not persist timeline rows.',
     params: aiParams, body: timelineFillBody, response: { 200: timelineFillSchema, ...aiErrors },
   } }, (request, reply) => authenticated(request, reply, (userId, { projectId }) => aiService.fillTimeline(projectId, userId, request.body as AiTimelineFillInput)))
-  for (const [path, kind] of [['suggestions', 'editor'], ['character-suggestions', 'character'], ['subplot-suggestions', 'subplot'], ['structure-suggestions', 'structure']] as const) {
+  for (const [path, kind] of [['suggestions', 'editor'], ['subplot-suggestions', 'subplot'], ['structure-suggestions', 'structure']] as const) {
     app.post(`${base}/${path}`, { bodyLimit: 64_000, schema: { ...common,
       description: 'Return validated, source-grounded suggestions without mutating any document, character or subplot. Exact quotes reference supplied document excerpts; character fields require explicit user application through existing CRUD.',
       params: aiParams, body: suggestionBodies[kind], response: { 200: suggestionsSchema, ...aiErrors },

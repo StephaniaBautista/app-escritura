@@ -120,6 +120,28 @@ describe('settingsService', () => {
     expect(prefs.reviewEnabledByDefault).toBe(false)
   })
 
+  it('update: guarda y conserva la última vista de la bandeja de lectores', async () => {
+    prismaMock.userSettings.findUnique.mockResolvedValue(settingsRow())
+    prismaMock.userSettings.update.mockResolvedValue(settingsRow())
+
+    await settingsService.update('user-1', {
+      uiPrefs: { sharedInboxSeenAt: '2026-11-25T21:00:00.000Z' },
+    })
+
+    const updateCall = prismaMock.userSettings.update.mock.calls[0][0]
+    expect(updateCall.data.uiPrefs.sharedInboxSeenAt).toBe('2026-11-25T21:00:00.000Z')
+  })
+
+  it('getUiPrefs: descarta una fecha de bandeja inválida', async () => {
+    prismaMock.userSettings.findUnique.mockResolvedValue(settingsRow({
+      uiPrefs: { sharedInboxSeenAt: 'nope' },
+    }))
+
+    const prefs = await settingsService.getUiPrefs('user-1')
+
+    expect(prefs.sharedInboxSeenAt).toBeUndefined()
+  })
+
   it('update: conserva presets por herramienta incluido el modo privado', async () => {
     prismaMock.userSettings.findUnique.mockResolvedValue(settingsRow({
       uiPrefs: { aiToolPresets: { wizard: 'balanced' }, reviewEnabledByDefault: true },

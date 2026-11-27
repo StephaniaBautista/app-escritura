@@ -1,0 +1,53 @@
+/* Hallmark · component: ui-switch · genre: editorial · theme: project tokens
+ * states: default · hover · focus · active · disabled · loading · error · success
+ * contrast: pass (accent knob on accent-light track)
+ */
+.ui-switch {
+  position: relative;
+  display: inline-flex;
+  width: 2.7rem;
+  height: 1.28rem;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--color-paper-lines);
+  background: var(--color-background);
+  cursor: pointer;
+}
+.ui-switch:hover {
+  border-color: var(--color-ink-faint);
+}
+.ui-switch:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.ui-switch:active {
+  transform: translateY(1px);
+}
+.ui-switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ui-switch[aria-checked='true'] {
+  background: var(--color-accent-light);
+  border-color: var(--color-accent);
+}
+.ui-switch[data-state='loading'] {
+  opacity: 0.7;
+}
+.ui-switch[data-state='error'] {
+  border-color: var(--color-accent);
+}
+.ui-switch__knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 0.95rem;
+  height: calc(100% - 4px);
+  background: var(--color-ink-faint);
+  pointer-events: none;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+.ui-switch[aria-checked='true'] .ui-switch__knob {
+  transform: translateX(1.32rem);
+  background: var(--color-accent);
+}

@@ -136,13 +136,12 @@ export const timelineFillSchema = { type: 'object', properties: {
 }, required: ['eras', 'events', 'sources', 'provider', 'model'], additionalProperties: false } as const
 export const suggestionBodies = {
   editor: { type: 'object', properties: { ...generationProperties, documentId: id, draftContent: { type: 'string', maxLength: 56000 } }, additionalProperties: false },
-  character: { type: 'object', properties: { ...generationProperties, characterId: id }, required: ['characterId'], additionalProperties: false },
   subplot: { type: 'object', properties: { ...generationProperties, subplotId: id }, additionalProperties: false },
   structure: { type: 'object', properties: { ...generationProperties, documentId: id }, additionalProperties: false },
 } as const
 export const suggestionsSchema = { type: 'object', properties: {
   suggestions: { type: 'array', items: { type: 'object', properties: {
-    id, kind: { type: 'string', enum: ['inconsistency', 'plot_hole', 'character_completion', 'subplot', 'chapter_order'] },
+    id, kind: { type: 'string', enum: ['inconsistency', 'plot_hole', 'subplot', 'chapter_order'] },
     title: { type: 'string' }, description: { type: 'string' }, sourceIds: { type: 'array', items: { type: 'string' } },
     characterId: id, field: { type: 'string' }, value: { type: 'string' }, documentId: id, quote: { type: 'string' },
     relation: { type: 'string', enum: ['intertwined', 'complementary', 'residual'] },

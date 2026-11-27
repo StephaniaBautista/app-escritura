@@ -1,4 +1,4 @@
-import { createWorker } from 'tesseract.js'
+import { createWorker, OEM } from 'tesseract.js'
 import type { Worker } from 'tesseract.js'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
@@ -11,23 +11,81 @@ export function maxOcrBytesForMime(mime: string): number {
   return mime === 'application/pdf' ? MAX_OCR_PDF_BYTES : MAX_OCR_IMAGE_BYTES
 }
 
+const OCR_TIMEOUT_MS = 60_000
+
 let workerPromise: Promise<Worker> | null = null
+let pendingReject: ((error: Error) => void) | null = null
+let queue: Promise<unknown> = Promise.resolve()
+
+function toError(value: unknown): Error {
+  return value instanceof Error ? value : new Error(String(value))
+}
+
+async function disposeWorker(): Promise<void> {
+  const current = workerPromise
+  workerPromise = null
+  pendingReject = null
+  if (!current) return
+  try {
+    const worker = await current
+    await worker.terminate()
+  } catch {
+    return
+  }
+}
 
 function getWorker(): Promise<Worker> {
   if (!workerPromise) {
-    workerPromise = createWorker('spa+eng')
+    workerPromise = createWorker('spa+eng', OEM.DEFAULT, {
+      errorHandler: (value) => {
+        const reject = pendingReject
+        pendingReject = null
+        reject?.(toError(value))
+        void disposeWorker()
+      },
+    }).catch((error) => {
+      workerPromise = null
+      throw toError(error)
+    })
   }
   return workerPromise
 }
 
 export function resetWorkerForTests(): void {
-  workerPromise = null
+  void disposeWorker()
 }
 
-export async function extractTextFromImage(buffer: Buffer): Promise<string> {
+async function recognizeOnce(buffer: Buffer): Promise<string> {
   const worker = await getWorker()
-  const { data } = await worker.recognize(buffer)
-  return (data.text ?? '').trim()
+  const result = await new Promise<Awaited<ReturnType<Worker['recognize']>>>((resolve, reject) => {
+    let settled = false
+    let timer: ReturnType<typeof setTimeout>
+    const finish = (action: () => void) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      pendingReject = null
+      action()
+    }
+    const rejectOnce = (error: Error) => finish(() => reject(error))
+    timer = setTimeout(() => {
+      rejectOnce(new Error('OCR_TIMEOUT'))
+      void disposeWorker()
+    }, OCR_TIMEOUT_MS)
+    timer.unref()
+    pendingReject = rejectOnce
+    worker.recognize(buffer).then(
+      (value) => finish(() => resolve(value)),
+      (error) => rejectOnce(toError(error)),
+    )
+  })
+  return (result.data.text ?? '').trim()
+}
+
+export function extractTextFromImage(buffer: Buffer): Promise<string> {
+  const run = queue.then(() => recognizeOnce(buffer))
+  queue = run.catch(() => undefined)
+  return run
 }
 
 export async function extractTextFromPdf(buffer: Buffer): Promise<string> {

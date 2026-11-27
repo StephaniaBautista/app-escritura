@@ -1,14 +1,32 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { AdviserSidebar } from '@/components/layout/AdviserSidebar'
+import { ReaderCommentsDrawer } from '@/components/sharing/ReaderCommentsDrawer'
 import { Topbar } from '@/components/layout/Topbar'
 import { ToastContainer } from '@/components/ui/ToastContainer'
+import { useSharedInboxStore } from '@/stores/shared-inbox-store'
 
 export function DashboardLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [adviserOpen, setAdviserOpen] = useState(false)
+  const loadInbox = useSharedInboxStore((state) => state.load)
+
+  useEffect(() => {
+    void loadInbox()
+    const refresh = () => {
+      if (!document.hidden) void loadInbox()
+    }
+    const interval = window.setInterval(refresh, 15000)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [loadInbox])
 
   return (
     <div className="h-screen flex overflow-hidden" style={{ background: 'var(--color-background)' }}>
@@ -42,6 +60,7 @@ export function DashboardLayout() {
       </div>
 
       <AdviserSidebar open={adviserOpen} onClose={() => setAdviserOpen(false)} />
+      <ReaderCommentsDrawer />
       <ToastContainer />
     </div>
   )

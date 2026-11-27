@@ -16,6 +16,15 @@ function newToken(): string {
   return randomBytes(32).toString('base64url')
 }
 
+function shareTtlMs(): number {
+  const days = Number.parseInt(process.env.SHARE_LINK_TTL_DAYS ?? '90', 10)
+  return (Number.isFinite(days) && days > 0 ? days : 90) * 24 * 60 * 60 * 1000
+}
+
+function isExpired(link: { createdAt: Date }): boolean {
+  return Date.now() - link.createdAt.getTime() > shareTtlMs()
+}
+
 function sanitizeBody(value: string): string {
   return value.trim().slice(0, COMMENT_MAX_LEN)
 }
@@ -27,6 +36,7 @@ function sanitizeAuthor(value: string | undefined): string {
 
 export interface SharedCommentPayload {
   id: string
+  pageId: string | null
   blockIndex: number
   quote: string
   body: string
@@ -35,6 +45,26 @@ export interface SharedCommentPayload {
   createdAt: string
   orphan: boolean
   effectiveBlockIndex: number | null
+  canManage: boolean
+  canDelete: boolean
+}
+
+export interface SharedInboxItem {
+  id: string
+  token: string
+  documentId: string
+  documentTitle: string
+  projectId: string
+  pageId: string | null
+  pageTitle: string
+  blockIndex: number
+  effectiveBlockIndex: number | null
+  quote: string
+  body: string
+  authorName: string
+  resolved: boolean
+  orphan: boolean
+  createdAt: string
 }
 
 export interface SharedDocumentPayload {
@@ -44,12 +74,22 @@ export interface SharedDocumentPayload {
   ownerName: string
   includeChildren: boolean
   allowComments: boolean
-  children: { title: string; blocks: BlockOutline[] }[]
+  children: { id: string; title: string; blocks: BlockOutline[] }[]
   comments: SharedCommentPayload[]
 }
 
+function pageContentOf(
+  document: { content: unknown; children?: { id: string; content: unknown }[] },
+  includeChildren: boolean,
+  pageId: string | null,
+): unknown | undefined {
+  if (pageId === null) return document.content
+  if (!includeChildren) return undefined
+  return document.children?.find((child) => child.id === pageId)?.content
+}
+
 async function activeLink(token: string) {
-  return prisma.sharedLink.findFirst({
+  const link = await prisma.sharedLink.findFirst({
     where: { token, revokedAt: null },
     include: {
       document: {
@@ -60,13 +100,15 @@ async function activeLink(token: string) {
           userId: true,
           children: {
             select: { id: true, title: true, content: true, order: true },
-            orderBy: { order: 'asc' },
+            orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
           },
         },
       },
       createdBy: { select: { id: true, name: true } },
     },
   })
+  if (!link || isExpired(link)) return null
+  return link
 }
 
 async function ownedLink(documentId: string, userId: string) {
@@ -94,10 +136,34 @@ export const sharingService = {
 
   async getLink(documentId: string, userId: string) {
     if (!(await ownedLink(documentId, userId))) return null
-    return prisma.sharedLink.findFirst({
+    const link = await prisma.sharedLink.findFirst({
       where: { documentId, revokedAt: null },
       orderBy: { createdAt: 'desc' },
     })
+    return link && !isExpired(link) ? link : null
+  },
+
+  async updateLink(
+    documentId: string,
+    userId: string,
+    options: { includeChildren?: boolean; allowComments?: boolean },
+  ) {
+    if (!(await ownedLink(documentId, userId))) return null
+    const data: { includeChildren?: boolean; allowComments?: boolean } = {}
+    if (typeof options.includeChildren === 'boolean') data.includeChildren = options.includeChildren
+    if (typeof options.allowComments === 'boolean') data.allowComments = options.allowComments
+    const link = await prisma.sharedLink.findFirst({
+      where: { documentId, revokedAt: null },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, createdAt: true },
+    })
+    if (!link || isExpired(link)) {
+      throw new SharingError('No hay link activo', 'LINK_NOT_FOUND', 404)
+    }
+    if (Object.keys(data).length === 0) {
+      return prisma.sharedLink.findUnique({ where: { id: link.id } })
+    }
+    return prisma.sharedLink.update({ where: { id: link.id }, data })
   },
 
   async revokeLink(documentId: string, userId: string) {
@@ -109,22 +175,42 @@ export const sharingService = {
     return true
   },
 
-  async listComments(token: string): Promise<SharedCommentPayload[]> {
+  async listComments(token: string, viewerId: string | null = null): Promise<SharedCommentPayload[]> {
     const link = await prisma.sharedLink.findFirst({
       where: { token, revokedAt: null },
-      select: { id: true, document: { select: { content: true } } },
+      select: {
+        id: true,
+        includeChildren: true,
+        createdAt: true,
+        document: {
+          select: {
+            content: true,
+            userId: true,
+            children: { select: { id: true, content: true } },
+          },
+        },
+      },
     })
-    if (!link) {
+    if (!link || isExpired(link)) {
       throw new SharingError('Enlace no encontrado', 'SHARED_NOT_FOUND', 404)
     }
+    const isOwner = viewerId !== null && link.document.userId === viewerId
     const comments = await prisma.sharedComment.findMany({
-      where: { sharedLinkId: link.id },
+      where: {
+        sharedLinkId: link.id,
+        ...(link.includeChildren ? {} : { pageId: null }),
+      },
       orderBy: { createdAt: 'asc' },
     })
     return comments.map((comment) => {
-      const anchor = resolveAnchor(link.document.content, comment.blockIndex, comment.quote)
+      const anchor = resolveAnchor(
+        pageContentOf(link.document, link.includeChildren, comment.pageId),
+        comment.blockIndex,
+        comment.quote,
+      )
       return {
         id: comment.id,
+        pageId: comment.pageId,
         blockIndex: comment.blockIndex,
         quote: comment.quote,
         body: comment.body,
@@ -133,11 +219,13 @@ export const sharingService = {
         createdAt: comment.createdAt.toISOString(),
         orphan: anchor.orphan,
         effectiveBlockIndex: anchor.blockIndex,
+        canManage: isOwner,
+        canDelete: isOwner || (viewerId !== null && comment.userId === viewerId),
       }
     })
   },
 
-  async readShared(token: string): Promise<SharedDocumentPayload> {
+  async readShared(token: string, viewerId: string | null = null): Promise<SharedDocumentPayload> {
     const link = await activeLink(token)
     if (!link) {
       throw new SharingError('Enlace no encontrado', 'SHARED_NOT_FOUND', 404)
@@ -150,15 +238,15 @@ export const sharingService = {
       includeChildren: link.includeChildren,
       allowComments: link.allowComments,
       children: link.includeChildren
-        ? link.document.children.map((child) => ({ title: child.title, blocks: blocksOutline(child.content) }))
+        ? link.document.children.map((child) => ({ id: child.id, title: child.title, blocks: blocksOutline(child.content) }))
         : [],
-      comments: await sharingService.listComments(token),
+      comments: await sharingService.listComments(token, viewerId),
     }
   },
 
   async addComment(
     token: string,
-    input: { blockIndex: number; quote?: string; body: string; authorName?: string },
+    input: { pageId?: string | null; blockIndex: number; quote?: string; body: string; authorName?: string },
     userId: string | null,
   ): Promise<SharedCommentPayload> {
     const link = await activeLink(token)
@@ -172,20 +260,30 @@ export const sharingService = {
     if (!body) {
       throw new SharingError('Comentario vacío', 'COMMENT_EMPTY', 400)
     }
+    const pageId = input.pageId === link.document.id ? null : (input.pageId ?? null)
+    const content = pageContentOf(link.document, link.includeChildren, pageId)
+    if (content === undefined) {
+      throw new SharingError('Página no encontrada', 'PAGE_NOT_FOUND', 400)
+    }
     const quote = quoteHead(input.quote ?? '', QUOTE_MAX_LEN)
-    const anchor = resolveAnchor(link.document.content, input.blockIndex, quote)
+    const anchor = resolveAnchor(content, input.blockIndex, quote)
+    const accountName = userId
+      ? (await prisma.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name
+      : undefined
     const created = await prisma.sharedComment.create({
       data: {
         sharedLinkId: link.id,
+        pageId,
         blockIndex: anchor.blockIndex ?? input.blockIndex,
         quote,
         body,
-        authorName: sanitizeAuthor(input.authorName),
+        authorName: sanitizeAuthor(userId ? accountName ?? undefined : input.authorName),
         userId,
       },
     })
     return {
       id: created.id,
+      pageId: created.pageId,
       blockIndex: created.blockIndex,
       quote: created.quote,
       body: created.body,
@@ -194,6 +292,8 @@ export const sharingService = {
       createdAt: created.createdAt.toISOString(),
       orphan: anchor.orphan,
       effectiveBlockIndex: anchor.blockIndex,
+      canManage: userId !== null && link.document.userId === userId,
+      canDelete: userId !== null,
     }
   },
 
@@ -203,10 +303,12 @@ export const sharingService = {
       select: { id: true, document: { select: { userId: true } } },
     })
     if (!link || link.document.userId !== userId) return null
-    return prisma.sharedComment.update({
-      where: { id: commentId },
+    const updated = await prisma.sharedComment.updateMany({
+      where: { id: commentId, sharedLinkId: link.id },
       data: { resolvedAt: resolved ? new Date() : null },
     })
+    if (updated.count === 0) return null
+    return { id: commentId, resolved }
   },
 
   async deleteComment(token: string, commentId: string, userId: string) {
@@ -227,12 +329,71 @@ export const sharingService = {
     return true
   },
 
+  async listInbox(userId: string): Promise<SharedInboxItem[]> {
+    const links = await prisma.sharedLink.findMany({
+      where: {
+        revokedAt: null,
+        createdAt: { gte: new Date(Date.now() - shareTtlMs()) },
+        document: { userId },
+      },
+      select: {
+        id: true,
+        token: true,
+        document: {
+          select: {
+            id: true,
+            title: true,
+            projectId: true,
+            content: true,
+            children: { select: { id: true, title: true, content: true } },
+          },
+        },
+      },
+    })
+    if (links.length === 0) return []
+    const comments = await prisma.sharedComment.findMany({
+      where: { sharedLinkId: { in: links.map((link) => link.id) } },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    })
+    const byLink = new Map(links.map((link) => [link.id, link]))
+    const items: SharedInboxItem[] = []
+    for (const comment of comments) {
+      const link = byLink.get(comment.sharedLinkId)
+      if (!link) continue
+      const page = comment.pageId === null
+        ? null
+        : link.document.children.find((child) => child.id === comment.pageId) ?? null
+      const content = comment.pageId === null ? link.document.content : page?.content
+      const anchor = resolveAnchor(content, comment.blockIndex, comment.quote)
+      const paragraph = anchor.blockIndex === null ? '' : blocksOutline(content)[anchor.blockIndex]?.text ?? ''
+      items.push({
+        id: comment.id,
+        token: link.token,
+        documentId: link.document.id,
+        documentTitle: link.document.title,
+        projectId: link.document.projectId,
+        pageId: comment.pageId,
+        pageTitle: page?.title ?? link.document.title,
+        blockIndex: comment.blockIndex,
+        effectiveBlockIndex: anchor.blockIndex,
+        quote: quoteHead(paragraph || comment.quote, QUOTE_MAX_LEN),
+        body: comment.body,
+        authorName: comment.authorName,
+        resolved: comment.resolvedAt !== null,
+        orphan: anchor.orphan,
+        createdAt: comment.createdAt.toISOString(),
+      })
+    }
+    return items
+  },
+
   async recordView(token: string, userId: string) {
     const link = await prisma.sharedLink.findFirst({
       where: { token, revokedAt: null },
-      select: { id: true },
+      select: { id: true, createdAt: true },
     })
-    if (!link) {
+    if (!link || isExpired(link)) {
       throw new SharingError('Enlace no encontrado', 'SHARED_NOT_FOUND', 404)
     }
     await prisma.sharedView.upsert({
@@ -245,7 +406,13 @@ export const sharingService = {
 
   async listSharedWithMe(userId: string) {
     const views = await prisma.sharedView.findMany({
-      where: { userId, sharedLink: { revokedAt: null } },
+      where: {
+        userId,
+        sharedLink: {
+          revokedAt: null,
+          createdAt: { gte: new Date(Date.now() - shareTtlMs()) },
+        },
+      },
       orderBy: { lastViewedAt: 'desc' },
       include: {
         sharedLink: {

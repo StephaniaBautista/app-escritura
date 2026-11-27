@@ -5,6 +5,9 @@ import { useSettingsStore } from '@/stores/settings-store'
 import { useBranchStore } from '@/stores/branch-store'
 import type { AutoVersionTrigger } from '@/types/settings'
 
+const PERIODIC_TRIGGERS: AutoVersionTrigger[] = ['hourly', 'daily', 'weekly', 'monthly']
+const TICK_MS = 60 * 1000
+
 function getActiveBranchIdForDocument(documentId: string): string | undefined {
   const active = useBranchStore.getState().activeBranch
   return active?.documentId === documentId ? active.id : undefined
@@ -20,40 +23,55 @@ export function useAutoVersion({ documentId, hasUnsavedChanges, onVersionCreated
   const { settings, loadSettings } = useSettingsStore()
   const location = useLocation()
 
-  const lastKeystrokeRef = useRef<number>(Date.now())
+  const lastKeystrokeRef = useRef<number>(0)
   const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const periodicTimersRef = useRef<ReturnType<typeof setInterval>[]>([])
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const documentIdRef = useRef<string | null>(documentId)
+  const documentIdRef = useRef<string | null>(null)
+  const hasUnsavedChangesRef = useRef(hasUnsavedChanges)
+  const onVersionCreatedRef = useRef(onVersionCreated)
   const exitingRef = useRef(false)
-
-  useEffect(() => {
-    if (!settings) loadSettings()
-  }, [settings, loadSettings])
 
   useEffect(() => {
     documentIdRef.current = documentId
   }, [documentId])
 
-  const checkTrigger = useCallback(async (trigger: AutoVersionTrigger) => {
+  useEffect(() => {
+    hasUnsavedChangesRef.current = hasUnsavedChanges
+  }, [hasUnsavedChanges])
+
+  useEffect(() => {
+    onVersionCreatedRef.current = onVersionCreated
+  }, [onVersionCreated])
+
+  useEffect(() => {
+    if (!settings) loadSettings()
+  }, [settings, loadSettings])
+
+  const checkTrigger = useCallback(async (trigger: AutoVersionTrigger): Promise<boolean> => {
     const docId = documentIdRef.current
-    if (!docId) return
+    if (!docId) return false
 
-    const config = useSettingsStore.getState().getAutoVersionConfig()
-    const triggerConfig = config[trigger]
-    if (!triggerConfig || !triggerConfig.enabled) return
+    const triggerConfig = useSettingsStore.getState().getAutoVersionConfig()[trigger]
+    if (!triggerConfig || !triggerConfig.enabled) return false
 
-    if (trigger !== 'exit' && !hasUnsavedChanges()) return
+    if (trigger !== 'exit' && !hasUnsavedChangesRef.current()) return false
 
     try {
-      const result = await autoVersionApi.check(docId, trigger, new Date().toISOString(), getActiveBranchIdForDocument(docId))
+      const result = await autoVersionApi.check(
+        docId,
+        trigger,
+        new Date().toISOString(),
+        getActiveBranchIdForDocument(docId),
+      )
       if (result.created) {
-        onVersionCreated?.(trigger)
+        onVersionCreatedRef.current?.(trigger)
       }
+      return result.created === true
     } catch (err) {
       console.error(`[auto-version] Error checking ${trigger}:`, err)
+      return false
     }
-  }, [hasUnsavedChanges, onVersionCreated])
+  }, [])
 
   const resetInactivityTimer = useCallback(() => {
     lastKeystrokeRef.current = Date.now()
@@ -66,7 +84,7 @@ export function useAutoVersion({ documentId, hasUnsavedChanges, onVersionCreated
     if (!config.inactivity.enabled) return
 
     inactivityTimerRef.current = setTimeout(() => {
-      checkTrigger('inactivity')
+      void checkTrigger('inactivity')
     }, config.inactivity.intervalMs)
   }, [checkTrigger])
 
@@ -89,83 +107,60 @@ export function useAutoVersion({ documentId, hasUnsavedChanges, onVersionCreated
   useEffect(() => {
     if (!documentId) return
 
-    const handleBeforeUnload = () => {
-      if (exitingRef.current) return
-      exitingRef.current = true
-      if (hasUnsavedChanges()) {
-        const docId = documentIdRef.current
-        if (!docId) return
-        const config = useSettingsStore.getState().getAutoVersionConfig()
-        if (config.exit.enabled) {
-          const body = JSON.stringify({
-            trigger: 'exit',
-            lastActivityAt: new Date().toISOString(),
-            branchId: getActiveBranchIdForDocument(docId),
-          })
-          const blob = new Blob([body], { type: 'application/json' })
-          navigator.sendBeacon(`/api/auto-version/check/${docId}`, blob)
-        }
+    const tick = async () => {
+      const config = useSettingsStore.getState().getAutoVersionConfig()
+      for (const trigger of PERIODIC_TRIGGERS) {
+        if (!config[trigger].enabled) continue
+        if (await checkTrigger(trigger)) break
       }
     }
 
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload)
-    }
-  }, [documentId, hasUnsavedChanges])
-
-  useEffect(() => {
-    if (!documentId) return
-
-    return () => {
-      if (exitingRef.current) return
-      exitingRef.current = true
-      if (hasUnsavedChanges()) {
-        const docId = documentIdRef.current
-        if (!docId) return
-        const config = useSettingsStore.getState().getAutoVersionConfig()
-        if (config.exit.enabled) {
-          fetch(`/api/auto-version/check/${docId}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              trigger: 'exit',
-              lastActivityAt: new Date().toISOString(),
-              branchId: getActiveBranchIdForDocument(docId),
-            }),
-            keepalive: true,
-          }).catch(() => {})
-        }
-      }
-    }
-  }, [location.pathname])
-
-  useEffect(() => {
-    if (!documentId) return
-
-    const config = useSettingsStore.getState().getAutoVersionConfig()
-
-    const timers: ReturnType<typeof setInterval>[] = []
-
-    if (config.hourly.enabled) {
-      timers.push(setInterval(() => checkTrigger('hourly'), Math.min(config.hourly.intervalMs, 60 * 1000)))
-    }
-    if (config.daily.enabled) {
-      timers.push(setInterval(() => checkTrigger('daily'), Math.min(config.daily.intervalMs, 60 * 1000)))
-    }
-    if (config.weekly.enabled) {
-      timers.push(setInterval(() => checkTrigger('weekly'), Math.min(config.weekly.intervalMs, 60 * 1000)))
-    }
-    if (config.monthly.enabled) {
-      timers.push(setInterval(() => checkTrigger('monthly'), Math.min(config.monthly.intervalMs, 60 * 1000)))
-    }
-
-    periodicTimersRef.current = timers
-
-    return () => {
-      timers.forEach(clearInterval)
-    }
+    const timer = setInterval(() => { void tick() }, TICK_MS)
+    return () => clearInterval(timer)
   }, [documentId, checkTrigger])
+
+  useEffect(() => {
+    if (!documentId) return
+
+    exitingRef.current = false
+
+    const sendExit = () => {
+      if (exitingRef.current) return
+      exitingRef.current = true
+
+      if (!hasUnsavedChangesRef.current()) return
+      const docId = documentIdRef.current
+      if (!docId) return
+      if (!useSettingsStore.getState().getAutoVersionConfig().exit.enabled) return
+
+      const body = JSON.stringify({
+        trigger: 'exit',
+        lastActivityAt: new Date().toISOString(),
+        branchId: getActiveBranchIdForDocument(docId),
+      })
+
+      if (typeof navigator.sendBeacon === 'function') {
+        navigator.sendBeacon(`/api/auto-version/check/${docId}`, new Blob([body], { type: 'application/json' }))
+        return
+      }
+
+      fetch(`/api/auto-version/check/${docId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        keepalive: true,
+      }).catch(() => {})
+    }
+
+    window.addEventListener('beforeunload', sendExit)
+    window.addEventListener('pagehide', sendExit)
+
+    return () => {
+      window.removeEventListener('beforeunload', sendExit)
+      window.removeEventListener('pagehide', sendExit)
+      sendExit()
+    }
+  }, [documentId, location.pathname])
 
   useEffect(() => {
     if (!documentId) return
@@ -173,8 +168,7 @@ export function useAutoVersion({ documentId, hasUnsavedChanges, onVersionCreated
     heartbeatRef.current = setInterval(() => {
       const docId = documentIdRef.current
       if (!docId) return
-      const now = Date.now()
-      const elapsed = now - lastKeystrokeRef.current
+      const elapsed = Date.now() - lastKeystrokeRef.current
       if (elapsed < 60 * 1000) {
         autoVersionApi.updateActivity(docId, new Date().toISOString()).catch(() => {})
       }

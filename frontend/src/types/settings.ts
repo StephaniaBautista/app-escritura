@@ -26,6 +26,7 @@ export interface UiPrefs {
   dismissedAiTrainingModes?: string[]
   reviewEnabledByDefault?: boolean
   aiToolPresets?: AiToolPresets
+  sharedInboxSeenAt?: string
 }
 
 export interface UserSettings {

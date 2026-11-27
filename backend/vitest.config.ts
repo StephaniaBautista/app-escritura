@@ -11,5 +11,11 @@ export default defineConfig({
   test: {
     environment: 'node',
     exclude: ['**/node_modules/**', '**/dist/**', '**/cypress/**', '**/.{idea,git,cache,output,temp}/**'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'json-summary'],
+      exclude: ['src/test/**', '**/__tests__/**'],
+      thresholds: { statements: 84, branches: 75, functions: 90, lines: 90 },
+    },
   },
 })

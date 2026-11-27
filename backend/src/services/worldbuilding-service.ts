@@ -403,10 +403,15 @@ export const worldbuildingService = {
     if (!project || !data.locationAId || !data.locationBId) return null
     if (data.locationAId === data.locationBId) return null
     const [a, b] = [data.locationAId, data.locationBId].sort()
+    const locations = await prisma.location.findMany({
+      where: { projectId, id: { in: [a, b] } },
+      select: { id: true },
+    })
+    if (locations.length !== 2) return null
     const exists = await prisma.worldRoute.findUnique({
       where: { locationAId_locationBId: { locationAId: a, locationBId: b } },
     })
-    if (exists) return exists
+    if (exists) return exists.projectId === projectId ? exists : null
     return prisma.worldRoute.create({
       data: {
         projectId,

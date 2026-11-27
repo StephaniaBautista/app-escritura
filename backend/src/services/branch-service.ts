@@ -142,14 +142,20 @@ export const branchService = {
     return true
   },
 
-  async getGraph(documentId: string, userId: string): Promise<BranchGraphData> {
+  async getGraph(documentId: string, userId: string): Promise<BranchGraphData | null> {
+    const document = await prisma.document.findFirst({
+      where: { id: documentId, userId },
+      select: { id: true },
+    })
+    if (!document) return null
+
     const branches = await prisma.branch.findMany({
       where: { documentId, userId },
       orderBy: [{ name: 'asc' }],
     })
 
     const versions = await prisma.documentVersion.findMany({
-      where: { documentId, branchId: { not: null } },
+      where: { documentId, userId, branchId: { not: null } },
       include: {
         parents: { select: { parentId: true } },
       },

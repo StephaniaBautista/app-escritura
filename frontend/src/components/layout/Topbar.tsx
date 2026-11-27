@@ -1,8 +1,22 @@
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Bell, Settings, Moon, Sun, Menu, ArrowLeft, MessageSquare, PanelRightClose } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAiStore } from '@/stores/ai-store'
+
+function subscribeTheme(callback: () => void) {
+  const observer = new MutationObserver(callback)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  return () => observer.disconnect()
+}
+
+function themeSnapshot() {
+  return document.documentElement.classList.contains('dark')
+}
+
+function serverThemeSnapshot() {
+  return false
+}
 
 interface TopbarProps {
   onMenuClick?: () => void
@@ -14,16 +28,11 @@ export function Topbar({ onMenuClick, adviserOpen, onToggleAdviser }: TopbarProp
   const location = useLocation()
   const navigate = useNavigate()
   const { t } = useTranslation()
-  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'))
+  const isDark = useSyncExternalStore(subscribeTheme, themeSnapshot, serverThemeSnapshot)
   const sending = useAiStore((state) => state.sending)
-
-  useEffect(() => {
-    setIsDark(document.documentElement.classList.contains('dark'))
-  }, [location.pathname])
 
   const toggleDark = () => {
     document.documentElement.classList.toggle('dark')
-    setIsDark(!isDark)
   }
 
   const isEditor = location.pathname.startsWith('/app/editor')

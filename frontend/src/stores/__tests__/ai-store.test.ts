@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '../auth-store'
 import { useAiStore } from '../ai-store'
-import { aiApi, AiRequestError } from '@/services/ai'
+import { aiApi } from '@/services/ai'
 import { capabilities, conversation, message } from '@/components/ai/__tests__/fixtures'
 import type { AiCapabilities, AiConversationDetail } from '@/types/ai'
 

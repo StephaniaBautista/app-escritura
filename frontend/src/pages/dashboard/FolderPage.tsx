@@ -14,7 +14,6 @@ import { NotesList } from '@/components/notes/NotesList'
 import { VersionsList } from '@/components/versions/VersionsList'
 import { StoryDescriptionSection } from '@/components/story-setup/StoryDescriptionSection'
 import { StoryWizard } from '@/components/story-setup/StoryWizard'
-import { TagManager } from '@/components/tags/TagManager'
 import { CharactersPanel } from '@/components/characters/CharactersPanel'
 import { TimelinePanel } from '@/components/timeline/TimelinePanel'
 import { DiagramsPanel } from '@/components/diagrams/DiagramsPanel'
@@ -144,12 +143,6 @@ export function FolderPage() {
             storyMeta={(currentProject.storyMeta ?? {}) as StoryMeta}
             onEdit={() => setShowWizard(true)}
           />
-        )}
-
-        {currentProject && (
-          <div className="notebook-paper p-4 mb-6">
-            <TagManager projectId={currentProject.id} projectTitle={currentProject.name} />
-          </div>
         )}
 
         <div className="flex gap-1 border-b mb-6 overflow-x-auto" style={{ borderColor: 'var(--color-paper-lines)' }}>

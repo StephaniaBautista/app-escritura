@@ -28,7 +28,7 @@ describe('structurePromptsFor', () => {
 
 describe('allWizardStructurePromptsFilled', () => {
   it('requires every wizard prompt, not a single content snippet', () => {
-    expect(allWizardStructurePromptsFilled([{ id: 'inicio', content: 'Ada llega.' }])).toBe(false)
+    expect(allWizardStructurePromptsFilled([{ answers: {} }])).toBe(false)
     expect(allWizardStructurePromptsFilled([
       { answers: { 'wizard:inicio:status': 'mundo', 'wizard:inicio:crack': 'grieta' } },
       {

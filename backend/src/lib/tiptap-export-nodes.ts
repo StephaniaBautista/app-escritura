@@ -45,7 +45,11 @@ export function escapeHtml(text: string): string {
 }
 
 export function escapeMd(text: string): string {
-  return text.replace(/([\\`*_{}[\]()#+\-.!|>])/g, '\\$1')
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/([\\`*_{}[\]()#+\-.!|>])/g, '\\$1')
 }
 
 export function tiptapToPlainText(content: unknown): string {

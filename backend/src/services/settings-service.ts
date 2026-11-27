@@ -29,6 +29,7 @@ export interface UiPrefs {
   dismissedAiTrainingModes?: string[]
   reviewEnabledByDefault?: boolean
   aiToolPresets?: AiToolPresets
+  sharedInboxSeenAt?: string
 }
 
 export const DEFAULT_UI_PREFS: UiPrefs = {
@@ -56,6 +57,9 @@ function sanitizeUiPrefs(value: Record<string, unknown>): UiPrefs {
     aiToolPresets: sanitizeAiToolPresets(value.aiToolPresets),
   }
   if (value.dismissAiStructureWarning === true) next.dismissAiStructureWarning = true
+  if (typeof value.sharedInboxSeenAt === 'string' && !Number.isNaN(Date.parse(value.sharedInboxSeenAt))) {
+    next.sharedInboxSeenAt = value.sharedInboxSeenAt
+  }
   if ('dismissedAiTrainingModes' in value) {
     next.dismissedAiTrainingModes = sanitizeDismissedTrainingModes(value.dismissedAiTrainingModes)
   }

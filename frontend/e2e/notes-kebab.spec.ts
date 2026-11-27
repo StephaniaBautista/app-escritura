@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
+import { ADMIN_EMAIL, E2E_PASSWORD } from './helpers/credentials'
 
 const API = 'http://127.0.0.1:3001/api'
 
@@ -11,7 +12,7 @@ test.describe('Notes - Kebab menu edit title', () => {
     })
 
     const loginRes = await request.post(`${API}/auth/sign-in/email`, {
-      data: { email: 'test@archivum.app', password: 'Test1234!' },
+      data: { email: ADMIN_EMAIL, password: E2E_PASSWORD },
       maxRedirects: 5,
     })
     expect(loginRes.status()).toBeLessThan(400)
@@ -51,8 +52,8 @@ test.describe('Notes - Kebab menu edit title', () => {
 
   test('edita el título de la nota desde el menú kebab', async ({ page }) => {
     await page.goto('/login')
-    await page.fill('input[name="email"]', 'test@archivum.app')
-    await page.fill('input[name="password"]', 'Test1234!')
+    await page.fill('input[name="email"]', ADMIN_EMAIL)
+    await page.fill('input[name="password"]', E2E_PASSWORD)
     await page.click('button[type="submit"]')
     await page.waitForURL('/app')
 
@@ -84,8 +85,8 @@ test.describe('Notes - Kebab menu edit title', () => {
 
   test('el menú kebab se abre junto al botón (no desplazado por el rotate del post-it)', async ({ page }) => {
     await page.goto('/login')
-    await page.fill('input[name="email"]', 'test@archivum.app')
-    await page.fill('input[name="password"]', 'Test1234!')
+    await page.fill('input[name="email"]', ADMIN_EMAIL)
+    await page.fill('input[name="password"]', E2E_PASSWORD)
     await page.click('button[type="submit"]')
     await page.waitForURL('/app')
 

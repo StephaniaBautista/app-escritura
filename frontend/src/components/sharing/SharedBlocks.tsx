@@ -1,60 +1,115 @@
 import { useTranslation } from 'react-i18next'
-import type { BlockOutline } from '@/services/sharing'
-import type { SharedComment } from '@/services/sharing'
+import { MessageSquarePlus } from 'lucide-react'
+import { ParagraphBubble } from './ParagraphBubble'
+import type { BlockOutline, SharedComment } from '@/services/sharing'
+import './shared-reader.css'
+
+export interface BlockSelection {
+  pageId: string | null
+  blockIndex: number
+}
 
 interface SharedBlocksProps {
+  pageId: string | null
+  contextTitle?: string
   blocks: BlockOutline[]
   comments: SharedComment[]
-  activeBlock: number | null
-  onSelectBlock: (index: number) => void
+  active: BlockSelection | null
+  commentsEnabled: boolean
+  defaultAuthorName?: string
+  onSelect: (pageId: string | null, blockIndex: number) => void
+  onCloseBubble: () => void
+  onSend: (input: { pageId: string | null; blockIndex: number; body: string; authorName: string }) => Promise<void>
+  onResolve: (commentId: string, resolved: boolean) => Promise<void>
+  onDelete: (commentId: string) => void
 }
 
-function blockClass(type: string): string {
-  if (type === 'heading') return 'font-display text-2xl font-bold mt-6 mb-2'
-  if (type === 'blockquote') return 'border-l-4 pl-4 italic my-3'
-  return 'my-3 leading-relaxed'
+function textClass(type: string): string {
+  if (type === 'heading') return 'reader-block__text reader-block__text--heading'
+  if (type === 'blockquote') return 'reader-block__text reader-block__text--quote'
+  return 'reader-block__text'
 }
 
-export function SharedBlocks({ blocks, comments, activeBlock, onSelectBlock }: SharedBlocksProps) {
+function hasTextSelection() {
+  return (window.getSelection()?.toString().trim().length ?? 0) > 0
+}
+
+export function SharedBlocks({
+  pageId,
+  contextTitle,
+  blocks,
+  comments,
+  active,
+  commentsEnabled,
+  defaultAuthorName,
+  onSelect,
+  onCloseBubble,
+  onSend,
+  onResolve,
+  onDelete,
+}: SharedBlocksProps) {
   const { t } = useTranslation()
 
   return (
     <div>
       {blocks.map((block, index) => {
-        const blockComments = comments.filter(
-          (comment) => !comment.orphan && comment.effectiveBlockIndex === index,
-        )
-        const isActive = activeBlock === index
+        const blockComments = commentsEnabled
+          ? comments.filter(
+              (comment) => !comment.orphan && comment.pageId === pageId && comment.effectiveBlockIndex === index,
+            )
+          : []
+        const bubbleOpen = commentsEnabled && active?.pageId === pageId && active.blockIndex === index
+        const className = [
+          'reader-block',
+          commentsEnabled ? 'reader-block--commentable' : '',
+          blockComments.length > 0 ? 'reader-block--has-comments' : '',
+          bubbleOpen ? 'reader-block--active' : '',
+        ].filter(Boolean).join(' ')
+        const paragraphNumber = index + 1
+        const commentLabel = contextTitle
+          ? t('sharingApp.commentParagraphIn', { n: paragraphNumber, title: contextTitle })
+          : t('sharingApp.commentParagraph', { n: paragraphNumber })
+
         return (
           <div
             key={index}
-            id={`shared-block-${index}`}
-            className={`relative rounded-lg px-2 -mx-2 cursor-pointer transition-colors ${isActive ? 'ring-1' : ''}`}
-            style={{
-              background: isActive ? 'var(--color-accent-light)' : blockComments.length > 0 ? 'var(--color-paper)' : 'transparent',
-              // @ts-expect-error custom property
-              '--tw-ring-color': 'var(--color-accent)',
-            }}
-            onClick={() => onSelectBlock(index)}
+            id={`shared-block-${pageId ?? 'root'}-${index}`}
+            className={className}
+            onClick={commentsEnabled ? () => {
+              if (hasTextSelection()) return
+              onSelect(pageId, index)
+            } : undefined}
           >
-            <p
-              className={blockClass(block.type)}
-              style={{
-                color: 'var(--color-ink)',
-                fontWeight: block.type === 'heading' ? 700 : 400,
-                fontSize: block.type === 'heading' ? '1.5rem' : '1rem',
-              }}
-            >
-              {block.text || '\u00a0'}
-            </p>
-            {blockComments.length > 0 && (
-              <span
-                className="absolute top-1 right-1 text-xs px-1.5 py-0.5 rounded-full"
-                style={{ background: 'var(--color-accent)', color: 'white' }}
-                title={t('sharingApp.commentsTitle')}
+            <p className={textClass(block.type)}>{block.text || '\u00a0'}</p>
+            {commentsEnabled && (
+              <button
+                type="button"
+                className="reader-block__comment"
+                aria-label={commentLabel}
+                aria-expanded={bubbleOpen}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  if (bubbleOpen) onCloseBubble()
+                  else onSelect(pageId, index)
+                }}
               >
-                {blockComments.length}
-              </span>
+                <MessageSquarePlus className="h-4 w-4" />
+                {blockComments.length > 0 && <span className="reader-block__count">{blockComments.length}</span>}
+              </button>
+            )}
+            {bubbleOpen && (
+              <div onClick={(event) => event.stopPropagation()}>
+                <ParagraphBubble
+                  paragraphNumber={paragraphNumber}
+                  quote={block.text.slice(0, 180)}
+                  comments={blockComments}
+                  defaultAuthorName={defaultAuthorName}
+                  onSend={(body, authorName) => onSend({ pageId, blockIndex: index, body, authorName })}
+                  onResolve={onResolve}
+                  onDelete={onDelete}
+                  onClose={onCloseBubble}
+                />
+              </div>
             )}
           </div>
         )

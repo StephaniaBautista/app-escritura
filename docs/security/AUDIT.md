@@ -1,5 +1,9 @@
 # Security Audit Report
 
+> **Nota:** este documento (2026-07-26) solo cubre dependencias y está desactualizado.
+> La auditoría completa de aplicación, sesiones, XSS, MIME, Storage y dependencias es
+> [AUDIT-2026-11-26.md](./AUDIT-2026-11-26.md).
+
 **Fecha:** 2026-07-26  
 **Herramienta:** pnpm audit
 
